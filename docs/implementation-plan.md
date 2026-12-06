@@ -170,3 +170,89 @@ M1 已实现并通过本地验证（Vitest 79、tsc、ESLint、vite build、Play
 - 真实可玩：Playwright 32/32 通过（桌面 1440×900 + Pixel 7），新增 e2e/marketing.spec.ts 7 项 ×2 端：挑战链接好友复现同副牌、图鉴计数、音效开关持久化、manifest/SW/图标可达、viewport 声明。游戏内截图自检（开始/对局/结算桌面+手机）无布局错乱。
 - 修正：e2e/game.spec.ts 结算标题定位器改用 `level: 1`——随机种子化后贪心一局可能集齐三展签，结尾信标题与页面主标题同文导致旧定位器撞两个元素（更精确而非放宽断言）。
 - 已知边界：挑战链接优先于本地未完成存档（带着别人种子进来会开新局）；旧 v1 存档续玩局生成不了挑战链接（迁移补空种子）；重开会换一副新牌。运行时 AI、PNG 导出、主角卡成品仍未实现。
+
+### 2026-12-06 玩法可读性批次（方案 C）
+
+- 操作：新增 `src/game/gaps.ts` 纯函数与 9 条单测；候选卡显示配方缺口，配方行加展签标签与「还差 N 张」，开始页把材料冲突例子折叠到「进阶技巧」。规则层、候选、合成、展签和存档均未改。
+- 规则测试：Vitest 123 全绿（新增 9 条 `gaps.test.ts`）。
+- 构建：`tsc -b` 无输出；ESLint 0 错误、1 条既有 `button.tsx` fast-refresh 警告；`vite build` 通过。
+- 真实可玩：Playwright 34/34（桌面 1440×900 + Pixel 7；新增 1 条可读性用例 × 2 端）。修正旧用例「合成后不刷新当前候选」：候选组不变时缺口文案会随布袋变化，改为比较候选类型而非全文。
+- 平衡：本次不触碰 reducer；现有 `scripts/simulate.ts` 四组固定种子输出保持一致，未重新宣称随机平衡通过。
+- 存档：schema v2 不变，无 v2→v3 迁移；损坏存档兜底逻辑未改。
+- 来源：改动依据为 [TRAE × 抖音小游戏创作小赛](https://forum.trae.cn/t/topic/605402) 的玩法体验与完成度评审维度。
+
+### 2026-12-06 重玩钩子批次（方案 D）
+
+- 操作：新增 `nearMissRecipes(state)` 与 4 条单测，结算页显示「本局差一点」；新增 `RESTART_SAME_SEED` reducer 动作与 2 条单测，结算页在种子非空时提供「同一副牌，再试一次」；图鉴计数改为「本局展品 X 件」，预告改为「下一局可以试试《…》」。reducer 只在重开路径新增分支，选牌、合成、展签、结算判定未改。
+- 规则测试：Vitest 129 全绿（新增 4 条 `gaps.test.ts`、2 条 `rules.test.ts`；图鉴 5 条断言随文案更新）。
+- 构建：`tsc -b` 无输出；ESLint 0 错误、1 条既有 `button.tsx` fast-refresh 警告；`vite build` 通过。
+- 真实可玩：Playwright 35/35（桌面 1440×900 + Pixel 7；新增「同一副牌再试一次」用例，并为 seed=s3 的结算补充「差一点」断言）。
+- 平衡：同种子重开只复用已生成的候选，不改变任意一局的候选分布；现有 `scripts/simulate.ts` 输出保持一致。
+- 存档：schema v2 不变；空种子的旧存档点同种子重开为 no-op，不清进度。
+- 来源：同上。
+
+### 2026-12-06 小本领批次（局内成长）
+
+- 操作：新增 `src/game/perks.ts`、`src/game/perks.test.ts`、`src/components/game/PerkChoice.tsx`、`src/components/game/PerkRow.tsx`；`GameState` 增 `perks`/`perkPool`/`perkChoice`，新增 `CHOOSE_PERK`、`REROLL` 动作，`REPLACE_CARD` 增 `spare`；`rules.ts` 导出 `handLimit`/`candidateCount`/`totalPicks`/`sparesLeft`/`rerollsLeft`；候选 id 带 tag（`cand`/`spare{n}`/`reroll{n}`）保证同种子可复现。
+- 规则测试：Vitest 164 全绿（新增 21 条 `perks.test.ts`，更新 rules/speech/sfx/save/runseed）。
+- 构建：`tsc -b` 无输出；ESLint 0 错误、1 条既有 `button.tsx` 警告；`vite build` 通过。
+- 真实可玩：Playwright 41 通过 1 跳过（新增 3 条小本领用例 × 2 端；e2e 助手 `settlePerk` 统一处理「必须先选本领」）。
+- 存档：schema 升 v3，带 v2→v3 迁移；小本领字段坏掉按「没学会」处理，不判损坏；损坏兜底逻辑未改。
+- 来源：[TRAE × 抖音小游戏创作小赛](https://forum.trae.cn/t/topic/605402)；规则改动只落在 `src/game` 纯 reducer。
+
+### 2026-12-06 暑假手账批次（跨局成长）
+
+- 操作：新增 `src/game/journal.ts` 与 19 条单测；`useGame` 改为「对局 + 手账」同一个纯 reducer（`Session`），开张那一刻记账，不靠 effect 里的 setState；重开时本领池取当前等级；`buildChallengeUrl` 增加 `lv` 参数，`readLevelParam` 只认 1–10 的整数；新增 `JournalCard.tsx`、`JournalGain.tsx`。
+- 规则测试：Vitest 186 全绿（新增 19 条 `journal.test.ts`、2 条 `challenge.test.ts`、1 条 `perks.test.ts`）。
+- 构建：`tsc -b` 无输出；ESLint 0 错误、1 条既有警告；`vite build` 通过。
+- 真实可玩：Playwright 44 通过 1 跳过（新增 3 条手账用例 × 2 端：空手账、记账幂等、升级解锁后下一局进池）。
+- 存档：手账独立存 `summer.journal.v1`，读不懂当空手账；对局存档 schema 仍为 v3，无新迁移。
+- 已知边界：挑战链接的 `lv` 会覆盖本机手账等级（保证同副牌同规则），这一局结束后本机手账照常记账。
+
+### 2026-12-06 纪念卡批次（结算导出）
+
+- 操作：新增 `src/game/keepsake.ts`（`keepsakeSummary` 纯推导 + `renderKeepsake` Canvas 绘制）与 `src/components/game/KeepsakeCard.tsx`；结算页在挑战卡下方提供「保存纪念卡」。
+- 规则测试：Vitest 195 全绿（新增 9 条 `keepsake.test.ts`）。
+- 构建：`tsc -b` 无输出；ESLint 0 错误、1 条既有警告；`vite build` 通过。
+- 真实可玩：Playwright 49 通过 1 跳过（新增纪念卡用例 × 2 端，断言下载文件的 PNG 文件头与 IHDR 宽高 1080×1350）。
+- 素材：人工查看过导出的纪念卡与结算页截图，版式无重叠；展品占满两行时不再画台词块。
+
+### 2026-12-06 平衡模拟（`bun scripts/simulate.ts 300`）
+
+模拟已适配新规则（处理小本领选择与再翻一次），直接调用 reducer、不起浏览器，每种打法 300 局：
+
+| 打法 | 三展签全亮 | 2 种 | 1 种 | 0 种 | 平均展品 | 满袋换牌 |
+| --- | --- | --- | --- | --- | --- | --- |
+| 随机（随机选牌/合成/弃牌） | 14% | 62% | 23% | 1% | 2.68 | 1.73 次/局（63% 的局出现） |
+| 贪心（做第一个能做的、选第一张候选） | 14% | 56% | 27% | 2% | 2.66 | 1.98 次/局（67% 的局出现） |
+| 目标型（按缺口推进未点亮展签） | 98% | 2% | 0% | 0% | 4.00 | 0 次/局 |
+| 目标型 / Lv.5 本领池 | 98% | 2% | 0% | 0% | 4.90 | 0 次/局 |
+
+结论与取舍：
+
+- 三种展签都有可达路径：目标型打法 98% 全亮，随手玩 14% 全亮、62% 亮两种。**没有发现必胜套路**（目标型仍有 2% 只亮两种），但认真玩几乎稳定全亮——这符合「治愈、失败也能开张」的定位，深度放在件数、时令章与手账等级上。
+- 布袋 6 格的取舍压力主要落在随手玩的玩家身上（平均每局 2 次满手换牌）；目标型打法几乎不会满袋，因此「大口袋」「备用口袋」对认真玩的玩家价值有限。
+- 成长有实际收益：Lv.5 的本领池让目标型打法平均多 0.9 件展品（4.00 → 4.90）。
+- 「再翻一次」在模拟里对目标型打法没有可测收益（4.00 → 4.00），它的价值在卡手时，模拟的翻牌策略偏保守。
+- 这些是规则层面的可达性证据，不等于真人试玩结论，也不代表随机平衡已通过评审。
+
+### 2026-12-06 参赛素材
+
+- `docs/submission-2026-12-06.md`：发帖标题、话题、体验链接、正文、素材清单与检查单；「TRAE 实践过程」留空待作者本人补写。
+- `scripts/record_submission.mjs`：用 Playwright 驱动真实浏览器产出 `assets/delivery/shot-1..6-*.png` 与 `assets/delivery/demo-2026-12.mp4`（1280×720、36 秒、H.264、无配音）。素材如实说明写在提交文档里。
+
+### 2026-12-06 发布
+
+- 操作：`vercel link --project summer_goose`（已有项目，未新建站点）→ `vercel build --prod` → `vercel deploy --prebuilt --prod`。未提交 git、未改动其他 Vercel 项目。
+- 结果：生产地址 https://summergoose.vercel.app/ 已指向新构建（`assets/index-BxZnwHDQ.js`），线上包内已含「暑假手账」「保存纪念卡」「备用口袋」「再翻一次」。
+- 清理：部署后删除 Vercel CLI 生成的 `.env.local`（含一次性令牌），`.gitignore` 恢复原样；`.vercel/` 保留以便后续部署。
+
+### 2026-12-06 时令金章批次（方案 E）
+
+- 操作：新增 `src/game/golden.ts` 与 6 条单测；游戏内显示「时令：今天适合…」与「时令章 X/3」，结算页在窗口内做成的展品上标「时令」。只做推导与展示，不改 `litWishes`、reducer 状态或存档。
+- 规则测试：Vitest 135 全绿（新增 6 条 `golden.test.ts`）。
+- 构建：`tsc -b` 无输出；ESLint 0 错误、1 条既有 `button.tsx` 警告；`vite build` 通过。
+- 真实可玩：Playwright 36/36（桌面 1440×900 + Pixel 7；可读性用例新增「时令」行断言，图鉴用例新增结算时令章断言）。
+- 平衡：时令章不影响候选、合成与展签判定；主三展签的达成率不变，现有模拟输出保持一致。
+- 存档：schema v2 不变；时令章由 `craftedAtTurn` 推导，不新增字段。
+- 来源：同上。

@@ -6,6 +6,13 @@ import {
   wishOfRecipe,
 } from "./recipes";
 import { seededRandom } from "./random";
+import {
+  DEFAULT_PERK_POOL,
+  EXTRA_PICKS,
+  PERK_CHOICE_SIZE,
+  REROLL_CHARGES,
+  SPARE_CHARGES,
+} from "./perks";
 import type {
   Action,
   ActivityType,
@@ -14,6 +21,7 @@ import type {
   HandCard,
   KeyedRandom,
   NotedFork,
+  PerkId,
   RecipeId,
   RulesContext,
   Speech,
@@ -35,10 +43,45 @@ export {
 export type { Recipe } from "./recipes";
 export type * from "./types";
 
-export const SAVE_SCHEMA_VERSION = 2;
+export const SAVE_SCHEMA_VERSION = 3;
 export const HAND_LIMIT = 6;
 export const TOTAL_PICKS = 14;
 export const SAVE_KEY = "summer.save.v1";
+
+/** 布袋容量：学会「大口袋」后多一张。 */
+export function handLimit(state: Pick<GameState, "perks">): number {
+  return HAND_LIMIT + (state.perks.includes("bag") ? 1 : 0);
+}
+
+/** 每轮候选张数：学会「多看一眼」后多一张。 */
+export function candidateCount(state: Pick<GameState, "perks">): number {
+  return 3 + (state.perks.includes("peek") ? 1 : 0);
+}
+
+/** 本局总选牌次数：学会「晚霞加时」后多两次。 */
+export function totalPicks(state: Pick<GameState, "perks">): number {
+  return TOTAL_PICKS + (state.perks.includes("extra") ? EXTRA_PICKS : 0);
+}
+
+function usedSpares(state: GameState): number {
+  return state.events.filter((event) => event.kind === "discard" && event.free).length;
+}
+
+function usedRerolls(state: GameState): number {
+  return state.events.filter((event) => event.kind === "reroll").length;
+}
+
+/** 备用口袋剩余次数。 */
+export function sparesLeft(state: GameState): number {
+  if (!state.perks.includes("spare")) return 0;
+  return Math.max(0, SPARE_CHARGES - usedSpares(state));
+}
+
+/** 再翻一次剩余次数。 */
+export function rerollsLeft(state: GameState): number {
+  if (!state.perks.includes("reroll")) return 0;
+  return Math.max(0, REROLL_CHARGES - usedRerolls(state));
+}
 
 /** 常驻操作提示 */
 export const RESIDENT_HINT = "每次选一张，凑齐三张做展品；七天里，试着点亮三种展签。";
@@ -70,14 +113,24 @@ function randomOf(state: GameState, ctx: RulesContext): KeyedRandom {
   return state.runSeed ? seededRandom(state.runSeed) : ctx.random;
 }
 
-function drawCandidates(runId: string, turn: number, random: KeyedRandom): HandCard[] {
+/**
+ * 发一组候选。tag 决定随机键与卡牌 id：常规发牌用 cand，
+ * 备用口袋与再翻一次各用自己的 tag，互不干扰且同种子可复现。
+ */
+function drawCandidates(
+  runId: string,
+  turn: number,
+  random: KeyedRandom,
+  count: number,
+  tag = "cand",
+): HandCard[] {
   const pool = [...ACTIVITY_ORDER];
   const picked: ActivityType[] = [];
-  for (let i = 0; i < 3; i += 1) {
-    const index = Math.floor(random(`${runId}:t${turn}:cand:${i}`) * pool.length);
+  for (let i = 0; i < count; i += 1) {
+    const index = Math.floor(random(`${runId}:t${turn}:${tag}:${i}`) * pool.length);
     picked.push(pool.splice(Math.min(index, pool.length - 1), 1)[0]);
   }
-  return picked.map((type, i) => ({ id: `${runId}-t${turn}-c${i}`, type }));
+  return picked.map((type, i) => ({ id: `${runId}-t${turn}-${tag}${i}`, type }));
 }
 
 function countByType(hand: HandCard[]): Record<ActivityType, number> {
@@ -190,7 +243,7 @@ export function createInitialState(ctx: RulesContext, seedKey = "init"): GameSta
     runId,
     turn: 0,
     phase: "picking",
-    candidates: drawCandidates(runId, 0, source),
+    candidates: drawCandidates(runId, 0, source, 3),
     hand: [],
     pendingCard: null,
     souvenirs: [],
@@ -199,16 +252,21 @@ export function createInitialState(ctx: RulesContext, seedKey = "init"): GameSta
     speech: { kind: "opening" },
     bagFullAnnounced: false,
     notedFork: null,
+    perks: [],
+    perkPool: ctx.perkPool && ctx.perkPool.length > 0 ? [...ctx.perkPool] : [...DEFAULT_PERK_POOL],
+    perkChoice: null,
   };
 }
 
 function afterPick(state: GameState, turn: number, ctx: RulesContext): GameState {
-  const lastTurn = turn >= TOTAL_PICKS;
+  const lastTurn = turn >= totalPicks(state);
   const next: GameState = {
     ...state,
     turn,
     phase: lastTurn ? "finalTidy" : "picking",
-    candidates: lastTurn ? [] : drawCandidates(state.runId, turn, randomOf(state, ctx)),
+    candidates: lastTurn
+      ? []
+      : drawCandidates(state.runId, turn, randomOf(state, ctx), candidateCount(state)),
     pendingCard: null,
   };
   return { ...next, notedFork: next.notedFork ?? findFork(next) };
@@ -216,10 +274,12 @@ function afterPick(state: GameState, turn: number, ctx: RulesContext): GameState
 
 function pickCard(state: GameState, cardId: string, ctx: RulesContext): GameState {
   if (state.phase !== "picking") return state;
+  if (state.perkChoice) return state;
   const card = state.candidates.find((item) => item.id === cardId);
   if (!card) return state;
 
-  if (state.hand.length >= HAND_LIMIT) {
+  const limit = handLimit(state);
+  if (state.hand.length >= limit) {
     return {
       ...state,
       phase: "replacing",
@@ -230,8 +290,8 @@ function pickCard(state: GameState, cardId: string, ctx: RulesContext): GameStat
 
   const hand = [...state.hand, card];
   const turn = state.turn + 1;
-  const bagJustFilled = state.hand.length < HAND_LIMIT && hand.length === HAND_LIMIT;
-  const lastTurn = turn >= TOTAL_PICKS;
+  const bagJustFilled = state.hand.length < limit && hand.length === limit;
+  const lastTurn = turn >= totalPicks(state);
   const events: GameEvent[] = [...state.events, { turn: state.turn, kind: "pick", type: card.type }];
 
   let speech: Speech | null = null;
@@ -249,7 +309,12 @@ function pickCard(state: GameState, cardId: string, ctx: RulesContext): GameStat
   return afterPick(committed, turn, ctx);
 }
 
-function replaceCard(state: GameState, cardId: string, ctx: RulesContext): GameState {
+function replaceCard(
+  state: GameState,
+  cardId: string,
+  ctx: RulesContext,
+  useSpare: boolean,
+): GameState {
   if (state.phase !== "replacing" || !state.pendingCard) return state;
   const old = state.hand.find((card) => card.id === cardId);
   if (!old) return state;
@@ -257,8 +322,35 @@ function replaceCard(state: GameState, cardId: string, ctx: RulesContext): GameS
   const pending = state.pendingCard;
   const hand = state.hand.filter((card) => card.id !== cardId);
   hand.push(pending);
+
+  // 备用口袋：这次替换不花时间，候选换成新的一组
+  if (useSpare) {
+    if (sparesLeft(state) <= 0) return state;
+    const events: GameEvent[] = [
+      ...state.events,
+      { turn: state.turn, kind: "pick", type: pending.type },
+      { turn: state.turn, kind: "discard", type: old.type, free: true },
+    ];
+    const next: GameState = {
+      ...state,
+      phase: "picking",
+      pendingCard: null,
+      hand,
+      events,
+      speech: { kind: "discard" },
+      candidates: drawCandidates(
+        state.runId,
+        state.turn,
+        randomOf(state, ctx),
+        candidateCount(state),
+        `spare${usedSpares(state)}`,
+      ),
+    };
+    return { ...next, notedFork: next.notedFork ?? findFork(next) };
+  }
+
   const turn = state.turn + 1;
-  const lastTurn = turn >= TOTAL_PICKS;
+  const lastTurn = turn >= totalPicks(state);
   const events: GameEvent[] = [
     ...state.events,
     { turn: state.turn, kind: "pick", type: pending.type },
@@ -277,6 +369,7 @@ function cancelReplace(state: GameState): GameState {
 
 function craft(state: GameState, recipeId: RecipeId): GameState {
   if (state.phase !== "picking" && state.phase !== "finalTidy") return state;
+  if (state.perkChoice) return state;
   if (!RECIPES[recipeId]) return state;
   if (!canCraft(state.hand, recipeId)) return state;
 
@@ -295,7 +388,65 @@ function craft(state: GameState, recipeId: RecipeId): GameState {
     { turn: state.turn, kind: "craft", recipeId },
   ];
 
-  return { ...state, hand, souvenirs: [...state.souvenirs, souvenirOf(state, recipeId)], events, speech };
+  const next: GameState = {
+    ...state,
+    hand,
+    souvenirs: [...state.souvenirs, souvenirOf(state, recipeId)],
+    events,
+    speech,
+  };
+
+  // 点亮新展签就是成长：给一次学小本领的机会。
+  // 最后整理阶段没有时间用了，不再提供，避免改变已经结束的对局长度。
+  if (lightsNew && state.phase === "picking") {
+    const options = state.perkPool
+      .filter((perk) => !state.perks.includes(perk))
+      .slice(0, PERK_CHOICE_SIZE);
+    if (options.length > 0) return { ...next, perkChoice: options };
+  }
+  return next;
+}
+
+function choosePerk(state: GameState, perkId: PerkId, ctx: RulesContext): GameState {
+  if (!state.perkChoice || !state.perkChoice.includes(perkId)) return state;
+  const perks = [...state.perks, perkId];
+  const next: GameState = {
+    ...state,
+    perks,
+    perkChoice: null,
+    speech: { kind: "perkLearned", perkId },
+  };
+  // 多看一眼：立刻把当前这一组候选补到四张，前三张不变
+  if (perkId === "peek" && state.phase === "picking") {
+    return {
+      ...next,
+      candidates: drawCandidates(
+        state.runId,
+        state.turn,
+        randomOf(state, ctx),
+        candidateCount(next),
+      ),
+    };
+  }
+  return next;
+}
+
+function reroll(state: GameState, ctx: RulesContext): GameState {
+  if (state.phase !== "picking") return state;
+  if (state.perkChoice) return state;
+  if (rerollsLeft(state) <= 0) return state;
+  return {
+    ...state,
+    candidates: drawCandidates(
+      state.runId,
+      state.turn,
+      randomOf(state, ctx),
+      candidateCount(state),
+      `reroll${usedRerolls(state)}`,
+    ),
+    events: [...state.events, { turn: state.turn, kind: "reroll" }],
+    speech: null,
+  };
 }
 
 function souvenirOf(state: GameState, recipeId: RecipeId): Souvenir {
@@ -308,6 +459,7 @@ function souvenirOf(state: GameState, recipeId: RecipeId): Souvenir {
 
 function finish(state: GameState): GameState {
   if (state.phase !== "finalTidy") return state;
+  if (state.perkChoice) return state;
   const missing = missingWishes(state.souvenirs);
   const kind = missing.length === 0 ? "all" : missing.length === WISH_ORDER.length ? "empty" : "partial";
   const speech: Speech =
@@ -320,15 +472,21 @@ function finish(state: GameState): GameState {
 }
 
 export function reduce(state: GameState, action: Action, ctx: RulesContext): GameState {
+  // 重开时本领池跟着当前成长等级走；上下文没给池子（续玩旧局）就沿用本局原有的池子
+  const pool = ctx.perkPool && ctx.perkPool.length > 0 ? ctx.perkPool : state.perkPool;
   switch (action.kind) {
     case "PICK_CARD":
       return pickCard(state, action.cardId, ctx);
     case "REPLACE_CARD":
-      return replaceCard(state, action.cardId, ctx);
+      return replaceCard(state, action.cardId, ctx, action.spare === true);
     case "CANCEL_REPLACE":
       return cancelReplace(state);
     case "CRAFT":
       return craft(state, action.recipeId);
+    case "CHOOSE_PERK":
+      return choosePerk(state, action.perkId, ctx);
+    case "REROLL":
+      return reroll(state, ctx);
     case "FINISH":
       return finish(state);
     case "RESTART": {
@@ -337,7 +495,16 @@ export function reduce(state: GameState, action: Action, ctx: RulesContext): Gam
         ctx.random,
         `next:${state.runSeed}:${state.runId}:${state.turn}`,
       );
-      return createInitialState({ random: ctx.random, seed: nextSeed }, "init");
+      return createInitialState({ random: ctx.random, seed: nextSeed, perkPool: pool }, "init");
+    }
+    case "RESTART_SAME_SEED": {
+      // 同一副牌再开一局：种子与 runId 不变，第 1 轮候选与开局完全一致。
+      // 旧存档续玩没有种子，此时保持原状，避免误清进度。
+      if (!state.runSeed) return state;
+      return createInitialState(
+        { random: ctx.random, seed: state.runSeed, perkPool: pool },
+        "init",
+      );
     }
     default:
       return state;

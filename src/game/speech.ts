@@ -5,6 +5,7 @@ import {
   WISH_LABELS,
   WISH_ORDER,
 } from "./recipes";
+import { PERKS } from "./perks";
 import type { ActivityType, GameState, RecipeId, Speech, WishId } from "./types";
 
 function book(name: string): string {
@@ -29,6 +30,8 @@ export function speechLine(state: GameState): string | null {
       return `${book(RECIPES[speech.recipeId].name)}摆上来了，展签名盖上了。`;
     case "recraft":
       return RECIPES[speech.recipeId].recraftLine;
+    case "perkLearned":
+      return `学会了「${PERKS[speech.perkId].name}」。`;
     case "bagFull":
       return "布袋满了，可以先做一件，也可以换掉一张旧的。";
     case "discard":

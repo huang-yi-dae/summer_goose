@@ -9,9 +9,21 @@ export function newRunSeed(): string {
   return seed;
 }
 
-/** 挑战链接只保留 seed 参数，去掉其余查询串，方便直接发送。 */
-export function buildChallengeUrl(origin: string, pathname: string, seed: string): string {
+/**
+ * 挑战链接只保留 seed 与 lv 参数，去掉其余查询串，方便直接发送。
+ * 带 lv 是为了让朋友拿到同一副牌时，本领池也和这一局一样。
+ */
+export function buildChallengeUrl(
+  origin: string,
+  pathname: string,
+  seed: string,
+  level?: number,
+): string {
   const base = `${origin}${pathname === "" ? "/" : pathname}`;
   const joiner = base.endsWith("/") ? "" : "/";
-  return `${base}${joiner}?seed=${encodeURIComponent(seed)}`;
+  const query = `seed=${encodeURIComponent(seed)}`;
+  if (typeof level !== "number" || !Number.isInteger(level) || level < 1) {
+    return `${base}${joiner}?${query}`;
+  }
+  return `${base}${joiner}?${query}&lv=${level}`;
 }

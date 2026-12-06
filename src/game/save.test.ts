@@ -118,6 +118,123 @@ describe("存档往返", () => {
     expect(loaded?.bagFullAnnounced).toBe(state.bagFullAnnounced);
     expect(loaded?.notedFork).toEqual(state.notedFork);
   });
+
+  it("小本领、待选本领与四张候选都能原样恢复", () => {
+    const storage = makeStorage();
+    let state = withHand(fresh(), ["research", "research", "tinker"]);
+    state = apply(state, { kind: "CRAFT", recipeId: "tool" });
+    state = apply(state, { kind: "CHOOSE_PERK", perkId: "peek" });
+    expect(state.candidates).toHaveLength(4);
+    state = withHand(state, ["flap", "flap", "record"]);
+    state = apply(state, { kind: "CRAFT", recipeId: "training" });
+    expect(state.perkChoice).toEqual(["bag", "spare"]);
+    saveState(storage, state);
+    const loaded = loadSave(storage);
+    expect(loaded).toEqual(state);
+    expect(loaded?.perks).toEqual(["peek"]);
+    expect(loaded?.perkChoice).toEqual(["bag", "spare"]);
+  });
+
+  it("大口袋的 7 张手牌与晚霞加时的 16 次选牌都能恢复", () => {
+    const storage = makeStorage();
+    const seven = withHand({ ...fresh(), perks: ["bag"] }, [
+      "research",
+      "research",
+      "tinker",
+      "flap",
+      "stroll",
+      "record",
+      "share",
+    ]);
+    saveState(storage, seven);
+    expect(loadSave(storage)?.hand).toHaveLength(7);
+
+    const long: GameState = { ...fresh(), perks: ["extra"], turn: 15 };
+    saveState(storage, long);
+    expect(loadSave(storage)?.turn).toBe(15);
+  });
+
+  it("备用口袋与再翻一次的事件都能恢复", () => {
+    const storage = makeStorage();
+    let state = withHand({ ...fresh(), perks: ["spare", "reroll"] }, [
+      "research",
+      "research",
+      "tinker",
+      "flap",
+      "stroll",
+      "record",
+    ]);
+    state = apply(state, { kind: "REROLL" });
+    state = apply(state, { kind: "PICK_CARD", cardId: state.candidates[0].id });
+    state = apply(state, { kind: "REPLACE_CARD", cardId: state.hand[0].id, spare: true });
+    saveState(storage, state);
+    const loaded = loadSave(storage);
+    expect(loaded?.events).toEqual(state.events);
+    expect(loaded?.events.some((event) => event.kind === "reroll")).toBe(true);
+  });
+});
+
+describe("存档版本迁移", () => {
+  it("v2 存档升到 v3：补空本领与默认本领池", () => {
+    const state = fresh();
+    const v2 = { ...state, schemaVersion: 2 };
+    delete (v2 as Partial<typeof state>).perks;
+    delete (v2 as Partial<typeof state>).perkPool;
+    delete (v2 as Partial<typeof state>).perkChoice;
+    const loaded = loadSave(makeStorage({ [SAVE_KEY]: JSON.stringify(v2) }));
+    expect(loaded?.schemaVersion).toBe(SAVE_SCHEMA_VERSION);
+    expect(loaded?.perks).toEqual([]);
+    expect(loaded?.perkPool).toEqual(["peek", "bag", "spare"]);
+    expect(loaded?.perkChoice).toBeNull();
+  });
+
+  it("v1 存档连升两级", () => {
+    const state = fresh();
+    const v1 = { ...state, schemaVersion: 1 };
+    delete (v1 as Partial<typeof state>).runSeed;
+    delete (v1 as Partial<typeof state>).perks;
+    delete (v1 as Partial<typeof state>).perkPool;
+    delete (v1 as Partial<typeof state>).perkChoice;
+    const loaded = loadSave(makeStorage({ [SAVE_KEY]: JSON.stringify(v1) }));
+    expect(loaded?.schemaVersion).toBe(SAVE_SCHEMA_VERSION);
+    expect(loaded?.runSeed).toBe("");
+    expect(loaded?.perkPool).toEqual(["peek", "bag", "spare"]);
+  });
+
+  it("小本领字段坏掉时按没学会处理，本局照常继续", () => {
+    const state = fresh();
+    const loaded = loadSave(
+      makeStorage({
+        [SAVE_KEY]: JSON.stringify({
+          ...state,
+          perks: "nonsense",
+          perkPool: [1, 2, 3],
+          perkChoice: { nope: true },
+        }),
+      }),
+    );
+    expect(loaded).not.toBeNull();
+    expect(loaded?.perks).toEqual([]);
+    expect(loaded?.perkPool).toEqual(["peek", "bag", "spare"]);
+    expect(loaded?.perkChoice).toBeNull();
+  });
+
+  it("不合法的待选本领被丢弃", () => {
+    const state = fresh();
+    const cases: unknown[] = [
+      ["peek", "peek"],
+      ["peek", "bag", "spare", "reroll"],
+      ["nope"],
+      [],
+    ];
+    for (const perkChoice of cases) {
+      const loaded = loadSave(
+        makeStorage({ [SAVE_KEY]: JSON.stringify({ ...state, perkChoice }) }),
+      );
+      expect(loaded, JSON.stringify(perkChoice)).not.toBeNull();
+      expect(loaded?.perkChoice).toBeNull();
+    }
+  });
 });
 
 describe("损坏存档", () => {

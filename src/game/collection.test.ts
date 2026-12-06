@@ -17,19 +17,20 @@ function withSouvenirs(state: GameState, recipeIds: RecipeId[]): GameState {
 }
 
 describe("展品图鉴", () => {
-  it("零展品时 0/5，预告提到前两件", () => {
+  it("零展品时计数为 0，预告提到前两件", () => {
     const view = collectionView(fresh());
     expect(view.madeCount).toBe(0);
-    expect(view.countLabel).toBe("展品图鉴 0/5");
+    expect(view.countLabel).toBe("本局展品 0 件");
     expect(view.unmadeNames).toHaveLength(5);
-    expect(view.nextRunTease).toContain("一颗石头的单间");
-    expect(view.nextRunTease).toContain("绕树远征纪念章");
+    expect(view.nextRunTease).toBe(
+      "下一局可以试试《一颗石头的单间》和《绕树远征纪念章》。",
+    );
   });
 
   it("重复做同一件只计一种，但件数累计", () => {
     const view = collectionView(withSouvenirs(fresh(), ["tool", "tool"]));
     expect(view.madeCount).toBe(1);
-    expect(view.countLabel).toBe("展品图鉴 1/5");
+    expect(view.countLabel).toBe("本局展品 1 件");
     const tool = view.progress.find((item) => item.recipeId === "tool");
     expect(tool?.count).toBe(2);
   });
@@ -40,7 +41,7 @@ describe("展品图鉴", () => {
     );
     expect(view.madeCount).toBe(4);
     expect(view.unmadeNames).toEqual(["风的迟到记录"]);
-    expect(view.nextRunTease).toBe("下个暑假，风的迟到记录还在等阿满。");
+    expect(view.nextRunTease).toBe("下一局可以试试《风的迟到记录》。");
   });
 
   it("五件都做过时不再预告", () => {
@@ -48,7 +49,7 @@ describe("展品图鉴", () => {
       withSouvenirs(fresh(), ["tool", "training", "essay", "demo", "evening"]),
     );
     expect(view.madeCount).toBe(5);
-    expect(view.countLabel).toBe("展品图鉴 5/5");
+    expect(view.countLabel).toBe("本局展品 5 件");
     expect(view.unmadeNames).toEqual([]);
     expect(view.nextRunTease).toBeNull();
   });

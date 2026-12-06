@@ -6,6 +6,7 @@ export type SfxId =
   | "pick"
   | "craft"
   | "stamp"
+  | "perk"
   | "bagFull"
   | "discard"
   | "lastTidy"
@@ -52,6 +53,11 @@ const RECIPES: Record<SfxId, ToneSpec[]> = {
     { type: "triangle", from: 587, to: 587, dur: 0.1, gain: 0.08, delay: 0.07 },
   ],
   stamp: [{ type: "triangle", from: 880, to: 1318, dur: 0.16, gain: 0.09 }],
+  // 学会小本领：比盖章更轻的两声上行
+  perk: [
+    { type: "sine", from: 659, to: 659, dur: 0.09, gain: 0.07 },
+    { type: "sine", from: 988, to: 988, dur: 0.14, gain: 0.07, delay: 0.08 },
+  ],
   bagFull: [
     { type: "sawtooth", from: 220, to: 196, dur: 0.12, gain: 0.06 },
     { type: "sawtooth", from: 196, to: 165, dur: 0.14, gain: 0.06, delay: 0.12 },
@@ -127,6 +133,8 @@ export function planSfx(prev: GameState | null, next: GameState): SfxId[] {
     const kind = next.speech?.kind;
     if (kind === "firstSouvenir" || kind === "newStamp") out.push("stamp");
   }
+
+  if (next.perks.length > prev.perks.length) out.push("perk");
 
   if (prev.phase !== "settled" && next.phase === "settled") {
     const kind = next.ending?.kind;

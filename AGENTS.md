@@ -6,8 +6,10 @@
 
 ## 当前授权与范围
 
-- 当前阶段（2026-10-25）：M1 闭环 + 营销功能批次已完成并通过本地验证（Vitest 114、`tsc -b`、ESLint、`vite build`、Playwright 32 条；存档 schema v2 带 v1→v2 迁移）。五张展品图与主角卡（assets/delivery/aman-protagonist-card.png）均已接入。
-- 2026-10-25 14:59 已在 1024 赛事站正式提交游戏赛道作品：序号 464、版本 V1、状态「待审核」。16:05 截止前如需改动须在提交页重新提交；提交材料与话术见 docs/submission-2026-10-25.md。小红书发布稿存于创作平台草稿箱，待人工点发布。
+- 当前阶段（2026-12-06）：M1 闭环 + 营销功能批次 + 成长与传播批次已完成并通过本地验证（Vitest 195、`tsc -b`、ESLint、`vite build`、Playwright 49 条通过 1 跳过；存档 schema v3 带 v1→v2→v3 迁移）。五张展品图与主角卡（assets/delivery/aman-protagonist-card.png）均已接入。
+- 2026-12-06 新增：局内成长「小本领」、跨局成长「暑假手账」（localStorage 键 `summer.journal.v1`，独立于对局存档）、结算页纪念卡 PNG 本地导出。实现与验证记录见 docs/implementation-plan.md 与 docs/marketing-features.md。
+- 正在参加 [TRAE × 抖音小游戏创作小赛](https://forum.trae.cn/t/topic/605402)，投稿截止 2026-12-20。发帖文案、截图与录屏清单见 docs/submission-2026-12-06.md；其中「TRAE 实践过程」必须由作者本人补写，AI 不代写。
+- 2026-10-25 14:59 已在 1024 赛事站正式提交游戏赛道作品：序号 464、版本 V1、状态「待审核」。提交材料与话术见 docs/submission-2026-10-25.md。小红书发布稿存于创作平台草稿箱，待人工点发布。
 - 2026-10-24 已授权并完成：公开仓库 https://github.com/melondy101/summer_goose ，Vercel 项目 `summer_goose`，生产地址 https://summergoose.vercel.app/ 。这是静态模板站，没有 Edge Function。继续向这个项目部署静态前端不需要再授权。
 - 仍需单独授权：新建站点、更换托管平台、创建后端资源、配置运行时密钥。不要覆盖账号里的其他 Vercel 项目，不要手写 Qoder 站点描述文件。
 - M2 运行时 AI 依赖合法模型提供方与服务端密钥；未确认前只交付模板玩法，不得宣称真实 AI 已接入。
@@ -29,6 +31,8 @@
 - 合成和选牌必须原子处理，异步旧响应不能写入重开的新局。
 - 阿满只用已有的 assets/concepts/aman-c-simple-v1.png，不重画。五件展品按 prompt.md 生成；通过验收的文件名必须是 assets/concepts/ 下的 exhibit-tool.png、exhibit-training.png、exhibit-essay.png、exhibit-demo.png、exhibit-evening.png。色块占位不能进入提交版本。主角卡第三栏必须是游戏运行画面。
 - 为手牌上限、重复卡消耗、末回合、存档恢复、AI 降级写有效测试；不为纯文档或装饰性改动编写测试。
+- 成长类改动的硬约束：小本领与手账只增加选项、不新增惩罚；手账坏掉一律当空手账，绝不阻断游戏；规则改动只落在 `src/game` 纯 reducer 内，保持种子可复现；存档升级必须带迁移链并保留损坏兜底。
+- 平衡结论以 `bun scripts/simulate.ts` 的实际输出为准，不预先宣称「随机平衡已通过」。
 - 实现后依次执行：`bun run test`（Vitest）、`bun run lint`、`bun run build`、`bunx playwright test`（真实浏览器）；静态断言不替代试玩。类型检查用 `bunx tsc -b --noEmit`。
 - 开发测试种子：URL 加 `?seed=<值>` 可使整局候选可复现，界面会标注「测试模式」。只能用来看特定路径，不能当作随机平衡已通过的证据。
 

@@ -60,6 +60,24 @@ async function pickOne(page: Page) {
   }
 }
 
+/**
+ * 点亮新展签后必须先选一项小本领；默认选「备用口袋」，
+ * 它不改变候选与布袋容量，只在满手替换时多一个开关，对整局走向影响最小。
+ */
+async function settlePerk(page: Page, prefer = "perk-spare") {
+  const panel = page.getByTestId("perk-choice");
+  if (!(await panel.isVisible().catch(() => false))) return;
+  // 手机上配方弹层会盖住小本领面板，先关掉
+  await closeRecipes(page);
+  const preferred = panel.getByTestId(prefer);
+  if (await preferred.isVisible().catch(() => false)) {
+    await preferred.click();
+  } else {
+    await panel.locator('[data-testid^="perk-"]').first().click();
+  }
+  await expect(panel).toBeHidden();
+}
+
 test.describe("完整一局", () => {
   test("从开始到重开能完整玩一局", async ({ page }) => {
     const errors: string[] = [];
@@ -75,6 +93,7 @@ test.describe("完整一局", () => {
     for (let i = 0; i < 14; i += 1) {
       if ((await craftButtons(page).count()) > 0) {
         await craftButtons(page).first().click();
+        await settlePerk(page);
       }
       await pickOne(page);
     }
@@ -152,10 +171,17 @@ test.describe("完整一局", () => {
     await ensureRecipesVisible(page);
     const craftable = craftButtons(page);
     test.skip((await craftable.count()) === 0, "前 8 次选牌内没有可合成配方");
-    const before = await candidates(page).allTextContents();
+    const before = await candidates(page).evaluateAll((els) =>
+      els.map((el) => el.getAttribute("data-testid")),
+    );
     await craftable.first().click();
+    await settlePerk(page);
     await expect(candidates(page)).toHaveCount(3);
-    expect(await candidates(page).allTextContents()).toEqual(before);
+    expect(
+      await candidates(page).evaluateAll((els) =>
+        els.map((el) => el.getAttribute("data-testid")),
+      ),
+    ).toEqual(before);
     await expect(page.getByTestId("speech")).toBeVisible();
   });
 
@@ -197,6 +223,7 @@ test.describe("完整一局", () => {
         if ((await fallback.count()) > 0) await fallback.first().click();
       }
       await closeRecipes(page);
+      await settlePerk(page);
 
       const cards = candidates(page);
       const count = await cards.count();
@@ -258,6 +285,7 @@ test.describe("完整一局", () => {
       const craftable = craftButtons(page);
       if ((await craftable.count()) > 0) await craftable.first().click();
       await closeRecipes(page);
+      await settlePerk(page);
       const cards = candidates(page);
       if ((await cards.count()) === 0) break;
       await cards.first().click();
@@ -272,6 +300,7 @@ test.describe("完整一局", () => {
     const lastCraft = craftButtons(page);
     if ((await lastCraft.count()) > 0) await lastCraft.first().click();
     await closeRecipes(page);
+    await settlePerk(page);
 
     await page.getByTestId("finish-run").click();
     const lit = await page.locator('[data-testid^="stamp-"][data-lit="true"]').count();
@@ -312,6 +341,172 @@ test.describe("完整一局", () => {
   });
 });
 
+test.describe("小本领", () => {
+  /** 用固定种子贪心打到第一次点亮展签，停在「选小本领」这一步。 */
+  async function reachPerkChoice(page: Page, seed = "seed-6") {
+    await page.goto(`/?seed=${seed}`);
+    await page.getByTestId("start-run").click();
+    await expect(page.getByTestId("day-label")).toBeVisible();
+
+    for (let guard = 0; guard < 12; guard += 1) {
+      await ensureRecipesVisible(page);
+      if ((await craftButtons(page).count()) > 0) {
+        await craftButtons(page).first().click();
+        await closeRecipes(page);
+        if (await page.getByTestId("perk-choice").isVisible().catch(() => false)) return;
+      } else {
+        await closeRecipes(page);
+      }
+      await pickOne(page);
+    }
+    throw new Error("前 12 次选牌内没有点亮新展签");
+  }
+
+  test("点亮新展签后必须先选小本领，选牌被挡住", async ({ page }) => {
+    await reachPerkChoice(page);
+    await expect(page.getByTestId("perk-choice")).toBeVisible();
+    await expect(page.getByTestId("candidate-row")).toHaveCount(0);
+    await expect(page.getByTestId("perk-spare")).toBeVisible();
+
+    await page.getByTestId("perk-spare").click();
+    await expect(page.getByTestId("perk-choice")).toBeHidden();
+    await expect(page.getByTestId("perk-row")).toContainText("备用口袋");
+    await expect(candidates(page)).toHaveCount(3);
+  });
+
+  test("多看一眼让候选变成四张", async ({ page }) => {
+    await reachPerkChoice(page);
+    await page.getByTestId("perk-peek").click();
+    await expect(candidates(page)).toHaveCount(4);
+    await expect(page.getByTestId("speech")).toContainText("多看一眼");
+  });
+
+  test("备用口袋换牌不花时间", async ({ page }) => {
+    await reachPerkChoice(page);
+    await page.getByTestId("perk-spare").click();
+
+    // 一张一张把布袋填满，停在满手替换这一步
+    for (let guard = 0; guard < 10; guard += 1) {
+      if (await page.getByTestId("replace-panel").isVisible().catch(() => false)) break;
+      await candidates(page).first().click();
+    }
+    await expect(page.getByTestId("replace-panel")).toBeVisible();
+    const before = await page.getByTestId("remaining").textContent();
+
+    await page.getByTestId("spare-toggle").click();
+    await page.getByTestId("hand-grid").locator('[data-testid^="activity-"]').first().click();
+    await expect(page.getByTestId("replace-panel")).toBeHidden();
+    await expect(page.getByTestId("remaining")).toHaveText(before ?? "");
+  });
+});
+
+test.describe("暑假手账", () => {
+  /** 贪心打完一局，停在结算页。 */
+  async function playToEnding(page: Page, seed = "s3") {
+    await page.goto(`/?seed=${seed}`);
+    await page.getByTestId("start-run").click();
+    await expect(page.getByTestId("day-label")).toBeVisible();
+
+    for (let i = 0; i < 14; i += 1) {
+      await ensureRecipesVisible(page);
+      const craftable = craftButtons(page);
+      if ((await craftable.count()) > 0) await craftable.first().click();
+      await closeRecipes(page);
+      await settlePerk(page);
+      const cards = candidates(page);
+      if ((await cards.count()) === 0) break;
+      await pickOne(page);
+    }
+
+    await ensureRecipesVisible(page);
+    const lastCraft = craftButtons(page);
+    if ((await lastCraft.count()) > 0) await lastCraft.first().click();
+    await closeRecipes(page);
+    await settlePerk(page);
+
+    await page.getByTestId("finish-run").click();
+    await expect(
+      page.getByRole("heading", { level: 1, name: "夏天来过的小证据" }),
+    ).toBeVisible();
+  }
+
+  function readJournal(page: Page) {
+    return page.evaluate(() =>
+      JSON.parse(localStorage.getItem("summer.journal.v1") ?? "null"),
+    );
+  }
+
+  test("开始页显示空手账与升级提示", async ({ page }) => {
+    await page.goto("/");
+    await expect(page.getByTestId("journal-card")).toBeVisible();
+    await expect(page.getByTestId("journal-level")).toContainText("Lv.1");
+    await expect(page.getByTestId("journal-next")).toContainText("再做 5 件展品升到 Lv.2");
+    await expect(page.getByTestId("journal-card")).toContainText("多看一眼");
+    await expect(
+      page.locator('[data-testid^="journal-exhibit-"][data-made="true"]'),
+    ).toHaveCount(0);
+  });
+
+  test("开张后手账记一笔，刷新结算页不会记两次", async ({ page }) => {
+    await playToEnding(page, "s3");
+    await expect(page.getByTestId("journal-gain")).toBeVisible();
+    await expect(page.getByTestId("journal-gain-line")).toContainText("手账添了");
+    const first = await readJournal(page);
+    expect(first.runs).toBe(1);
+    expect(first.exhibits).toBeGreaterThan(0);
+
+    await page.reload();
+    await expect(page.getByTestId("journal-gain")).toBeVisible();
+    expect(await readJournal(page)).toEqual(first);
+  });
+
+  test("手账升级后解锁新本领，下一局起进入本领池", async ({ page }) => {
+    await page.goto("/?seed=s3");
+    await page.evaluate(() => {
+      localStorage.setItem(
+        "summer.journal.v1",
+        JSON.stringify({
+          version: 1,
+          runs: 4,
+          exhibits: 11,
+          byRecipe: { tool: 5, training: 3, essay: 3, demo: 0, evening: 0 },
+          allStamps: 1,
+          goldenRuns: 2,
+          bestExhibits: 4,
+          lastRunKey: "seeded",
+        }),
+      );
+    });
+    await page.reload();
+    await expect(page.getByTestId("journal-card")).toBeVisible();
+    await expect(page.getByTestId("journal-level")).toContainText("Lv.2");
+    await expect(page.getByTestId("journal-next")).toContainText("再做 1 件展品升到 Lv.3");
+    await expect(page.getByTestId("journal-card")).toContainText("Lv.3 还能学会「再翻一次」");
+    await expect(
+      page.locator('[data-testid^="journal-exhibit-"][data-made="true"]'),
+    ).toHaveCount(3);
+
+    await page.getByTestId("start-run").click();
+    for (let i = 0; i < 14; i += 1) {
+      await ensureRecipesVisible(page);
+      const craftable = craftButtons(page);
+      if ((await craftable.count()) > 0) await craftable.first().click();
+      await closeRecipes(page);
+      await settlePerk(page);
+      if ((await candidates(page).count()) === 0) break;
+      await pickOne(page);
+    }
+    await page.getByTestId("finish-run").click();
+    await expect(page.getByTestId("journal-levelup")).toContainText("再翻一次");
+
+    // 清掉对局存档回到开始页：手账已是三级，本领池多了一项
+    await page.evaluate(() => localStorage.removeItem("summer.save.v1"));
+    await page.goto("/");
+    await expect(page.getByTestId("journal-level")).toContainText("Lv.3");
+    await expect(page.getByTestId("journal-card")).toContainText("再翻一次");
+  });
+});
+
 test.describe("损坏存档", () => {
   test("存档无法解析时提示开启新局，而不是静默开新局", async ({ page }) => {
     await page.goto("/");
@@ -331,6 +526,32 @@ test.describe("损坏存档", () => {
     await page.reload();
     await expect(page.getByRole("heading", { name: "存档读不出来了" })).toHaveCount(0);
     await expect(page.getByTestId("start-run")).toBeVisible();
+  });
+});
+
+test.describe("可读性提示", () => {
+  test("首屏进阶技巧默认折叠，候选卡与配方显示缺口", async ({ page }) => {
+    await page.goto("/");
+    await expect(page.getByTestId("advanced-tips")).toBeVisible();
+    const forkExample = page.getByText("布袋里有扑腾、溜达、记录时");
+    await expect(forkExample).toBeHidden();
+    await page.getByText("进阶技巧：材料会打架").click();
+    await expect(forkExample).toBeVisible();
+
+    await page.getByTestId("start-run").click();
+    const hints = page.locator('[data-testid^="candidate-hint-"]');
+    await expect(hints.first()).toBeVisible();
+    await expect(hints.first()).toContainText(/离《|选它就能做《/);
+
+    await expect(page.getByTestId("golden-now")).toBeVisible();
+    await expect(page.getByTestId("golden-now")).toContainText("时令");
+
+    await ensureRecipesVisible(page);
+    const recipeScope = (await page.getByRole("dialog").isVisible().catch(() => false))
+      ? page.getByRole("dialog")
+      : page;
+    await expect(recipeScope.locator('[data-testid^="gap-"]').first()).toBeVisible();
+    await expect(recipeScope.locator('[data-testid^="wish-"]').first()).toBeVisible();
   });
 });
 

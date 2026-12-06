@@ -1,6 +1,8 @@
 import { useState } from "react";
-import { ACTIVITY_LABELS } from "@/game/recipes";
-import { RESIDENT_HINT, TOTAL_PICKS, forkReminder } from "@/game/rules";
+import { ACTIVITY_LABELS, WISH_LABELS } from "@/game/recipes";
+import { RESIDENT_HINT, forkReminder, rerollsLeft, sparesLeft, totalPicks } from "@/game/rules";
+import { candidateGapLabel } from "@/game/gaps";
+import { goldenNow } from "@/game/golden";
 import { dayLabel } from "@/game/day";
 import { forkSentence } from "@/game/speech";
 import type { Action, GameState, RecipeId } from "@/game/types";
@@ -16,6 +18,8 @@ import { ActivityCard } from "./ActivityCard";
 import { ExhibitStage } from "./ExhibitStage";
 import { ForkNote } from "./ForkNote";
 import { HandGrid } from "./HandGrid";
+import { PerkChoice } from "./PerkChoice";
+import { PerkRow } from "./PerkRow";
 import { RecipeList } from "./RecipeList";
 import { SpeechBubble } from "./SpeechBubble";
 import { StampRow } from "./StampRow";
@@ -29,12 +33,20 @@ interface GameScreenProps {
 
 export function GameScreen({ state, dispatch, seed }: GameScreenProps) {
   const [recipesOpen, setRecipesOpen] = useState(false);
+  // 备用口袋开关绑定在「这次待替换的新牌」上，换一次替换自动归零
+  const [spareFor, setSpareFor] = useState<string | null>(null);
   const reminder = forkReminder(state);
   const forkLine = forkSentence(reminder);
   const finalTidy = state.phase === "finalTidy";
   const replacing = state.phase === "replacing";
   const settled = state.phase === "settled";
-  const craftingEnabled = !replacing && !settled;
+  const choosingPerk = state.perkChoice !== null;
+  const craftingEnabled = !replacing && !settled && !choosingPerk;
+  const total = totalPicks(state);
+  const spares = sparesLeft(state);
+  const rerolls = rerollsLeft(state);
+  const golden = goldenNow(state.turn);
+  const useSpare = replacing && spareFor !== null && spareFor === state.pendingCard?.id;
 
   const craft = (recipeId: RecipeId) => dispatch({ kind: "CRAFT", recipeId });
 
@@ -44,15 +56,21 @@ export function GameScreen({ state, dispatch, seed }: GameScreenProps) {
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h1 className="text-lg font-bold text-ink">大鹅的奇怪暑假</h1>
           <p data-testid="day-label" className="text-sm font-medium text-ink">
-            {dayLabel(state.turn)}
+            {dayLabel(state.turn, total)}
           </p>
         </div>
         <p data-testid="resident-hint" className="text-sm leading-relaxed text-ink/85">
           {RESIDENT_HINT}
         </p>
         <StampRow state={state} />
+        <PerkRow state={state} />
+        <p data-testid="golden-now" className="text-xs text-ink/70">
+          {golden.length > 0
+            ? `时令：今天适合${golden.map((wish) => WISH_LABELS[wish]).join("、")}`
+            : "时令：今天没有特别合适的展签"}
+        </p>
         <p data-testid="remaining" className="text-xs text-outline">
-          {finalTidy || settled ? "可以开张" : `还剩 ${TOTAL_PICKS - state.turn} 次`}
+          {finalTidy || settled ? "可以开张" : `还剩 ${total - state.turn} 次`}
         </p>
         {seed ? (
           <p data-testid="test-mode" className="text-xs font-medium text-accent">
@@ -82,6 +100,17 @@ export function GameScreen({ state, dispatch, seed }: GameScreenProps) {
                   {state.pendingCard ? ACTIVITY_LABELS[state.pendingCard.type] : ""}
                 </span>
               </p>
+              {spares > 0 ? (
+                <Button
+                  variant={useSpare ? "accent" : "outline"}
+                  onClick={() => setSpareFor(useSpare ? null : (state.pendingCard?.id ?? null))}
+                  data-testid="spare-toggle"
+                >
+                  {useSpare
+                    ? `备用口袋已打开：这次换牌不花时间（剩 ${spares} 次）`
+                    : `用备用口袋换，不花时间（剩 ${spares} 次）`}
+                </Button>
+              ) : null}
               <Button
                 variant="outline"
                 onClick={() => dispatch({ kind: "CANCEL_REPLACE" })}
@@ -92,7 +121,14 @@ export function GameScreen({ state, dispatch, seed }: GameScreenProps) {
             </section>
           ) : null}
 
-          {!settled ? (
+          {choosingPerk ? (
+            <PerkChoice
+              options={state.perkChoice ?? []}
+              onChoose={(perkId) => dispatch({ kind: "CHOOSE_PERK", perkId })}
+            />
+          ) : null}
+
+          {!settled && !choosingPerk ? (
             <section aria-label="候选活动" className="flex flex-col gap-2">
               <h2 className="text-sm font-semibold text-ink">
                 {finalTidy
@@ -102,17 +138,34 @@ export function GameScreen({ state, dispatch, seed }: GameScreenProps) {
                     : "选一张放进布袋"}
               </h2>
               {finalTidy ? null : (
-                <div className="grid grid-cols-3 gap-2" data-testid="candidate-row">
+                <div
+                  className={
+                    state.candidates.length > 3 ? "grid grid-cols-2 gap-2 sm:grid-cols-4" : "grid grid-cols-3 gap-2"
+                  }
+                  data-testid="candidate-row"
+                >
                   {state.candidates.map((card) => (
                     <ActivityCard
                       key={card.id}
                       type={card.type}
+                      hint={candidateGapLabel(state, card.type)}
                       onSelect={() => dispatch({ kind: "PICK_CARD", cardId: card.id })}
                       disabled={replacing}
                     />
                   ))}
                 </div>
               )}
+              {!finalTidy && !replacing && rerolls > 0 ? (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => dispatch({ kind: "REROLL" })}
+                  data-testid="reroll-candidates"
+                  className="self-start"
+                >
+                  再翻一次候选（剩 {rerolls} 次）
+                </Button>
+              ) : null}
               {finalTidy ? (
                 <Button
                   size="lg"
@@ -127,7 +180,11 @@ export function GameScreen({ state, dispatch, seed }: GameScreenProps) {
 
           <HandGrid
             state={state}
-            onDiscard={replacing ? (cardId) => dispatch({ kind: "REPLACE_CARD", cardId }) : undefined}
+            onDiscard={
+              replacing
+                ? (cardId) => dispatch({ kind: "REPLACE_CARD", cardId, spare: useSpare })
+                : undefined
+            }
           />
 
           <div className="flex flex-col gap-2">

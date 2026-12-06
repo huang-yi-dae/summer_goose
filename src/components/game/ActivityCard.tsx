@@ -9,6 +9,8 @@ interface ActivityCardProps {
   disabled?: boolean;
   compact?: boolean;
   label?: string;
+  /** 候选卡上的配方缺口提示 */
+  hint?: string | null;
 }
 
 export function ActivityCard({
@@ -18,6 +20,7 @@ export function ActivityCard({
   disabled = false,
   compact = false,
   label,
+  hint,
 }: ActivityCardProps) {
   const interactive = Boolean(onSelect) && !disabled;
   const Tag = interactive ? "button" : "div";
@@ -40,6 +43,14 @@ export function ActivityCard({
     >
       <span className="text-base font-semibold text-ink">{ACTIVITY_LABELS[type]}</span>
       <span className="text-xs leading-relaxed text-ink/75">{ACTIVITY_LINES[type]}</span>
+      {hint ? (
+        <span
+          data-testid={`candidate-hint-${type}`}
+          className="text-[11px] leading-tight text-ink/60"
+        >
+          {hint}
+        </span>
+      ) : null}
       {label ? <span className="text-xs font-medium text-outline">{label}</span> : null}
     </Tag>
   );

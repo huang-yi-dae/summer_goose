@@ -2,6 +2,24 @@ import { expect, test, type Page } from "@playwright/test";
 
 test.use({ permissions: ["clipboard-write", "clipboard-read"] });
 
+/** 点亮新展签后必须先选一项小本领；统一选「备用口袋」，对整局走向影响最小。 */
+async function settlePerk(page: Page) {
+  const panel = page.getByTestId("perk-choice");
+  if (!(await panel.isVisible().catch(() => false))) return;
+  const dialog = page.getByRole("dialog");
+  if (await dialog.isVisible().catch(() => false)) {
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
+  }
+  const preferred = panel.getByTestId("perk-spare");
+  if (await preferred.isVisible().catch(() => false)) {
+    await preferred.click();
+  } else {
+    await panel.locator('[data-testid^="perk-"]').first().click();
+  }
+  await expect(panel).toBeHidden();
+}
+
 /** 与 game.spec.ts 相同的贪心打法：用固定种子尽快打完一局，回到结算页。 */
 async function playToEnding(page: Page, seed = "s3") {
   await page.goto(`/?seed=${seed}`);
@@ -21,6 +39,7 @@ async function playToEnding(page: Page, seed = "s3") {
       await page.keyboard.press("Escape");
       await expect(dialog).toBeHidden();
     }
+    await settlePerk(page);
 
     const cards = page.getByTestId("candidate-row").locator('[data-testid^="activity-"]');
     if ((await cards.count()) === 0) break;
@@ -42,6 +61,7 @@ async function playToEnding(page: Page, seed = "s3") {
   if (await dialog.isVisible().catch(() => false)) {
     await page.keyboard.press("Escape");
   }
+  await settlePerk(page);
 
   await page.getByTestId("finish-run").click();
   await expect(
@@ -60,6 +80,7 @@ test.describe("同一副牌挑战", () => {
     for (let i = 0; i < 14; i += 1) {
       const craftable = page.locator('[data-testid^="craft-"]:not([disabled]):visible');
       if ((await craftable.count()) > 0) await craftable.first().click();
+      await settlePerk(page);
       const row = page.getByTestId("candidate-row").locator('[data-testid^="activity-"]');
       if ((await row.count()) === 0) break;
       await row.first().click();
@@ -89,18 +110,76 @@ test.describe("同一副牌挑战", () => {
     const friendDeal = await cards.allTextContents();
     expect(friendDeal).toEqual(firstDeal);
   });
+
+  test("结算页可以同一副牌再试一次", async ({ page }) => {
+    await page.goto("/?seed=s3");
+    await page.getByTestId("start-run").click();
+    const cards = page.getByTestId("candidate-row").locator('[data-testid^="activity-"]');
+    const firstDeal = await cards.allTextContents();
+
+    for (let i = 0; i < 14; i += 1) {
+      const row = page.getByTestId("candidate-row").locator('[data-testid^="activity-"]');
+      if ((await row.count()) === 0) break;
+      await row.first().click();
+      const cancel = page.getByTestId("cancel-replace");
+      if (await cancel.isVisible().catch(() => false)) {
+        await page.getByTestId("hand-grid").locator('[data-testid^="activity-"]').first().click();
+      }
+    }
+    await page.getByTestId("finish-run").click();
+    await expect(
+      page.getByRole("heading", { level: 1, name: "夏天来过的小证据" }),
+    ).toBeVisible();
+
+    await expect(page.getByTestId("restart-same-seed")).toBeVisible();
+    await page.getByTestId("restart-same-seed").click();
+    await expect(page.getByTestId("remaining")).toContainText("还剩 14 次");
+    await expect(page.getByTestId("day-label")).toHaveText("第 1 天 · 上午");
+    await expect(cards).toHaveCount(3);
+    expect(await cards.allTextContents()).toEqual(firstDeal);
+  });
 });
 
 test.describe("展品图鉴", () => {
-  test("结算页显示收集进度与下局预告", async ({ page }) => {
+  test("结算页显示收集进度、下局预告与差一点", async ({ page }) => {
     await playToEnding(page, "s3");
-    await expect(page.getByTestId("collection-count")).toHaveText(/展品图鉴 \d\/5/);
+    await expect(page.getByTestId("collection-count")).toHaveText(/本局展品 \d+ 件/);
     const lit = await page.locator('[data-testid^="collection-"][data-made="true"]').count();
     const count = await page.getByTestId("collection-count").textContent();
-    expect(String(count)).toBe(`展品图鉴 ${lit}/5`);
+    expect(String(count)).toBe(`本局展品 ${lit} 件`);
     if (lit < 5) {
-      await expect(page.getByTestId("collection-tease")).toContainText("下个暑假");
+      await expect(page.getByTestId("collection-tease")).toContainText("下一局可以试试");
     }
+
+    // seed=s3 的贪心打法结算时小布口袋与树荫体验报告都只差 2 张
+    await expect(page.getByTestId("ending-near-miss")).toBeVisible();
+    await expect(page.getByTestId("ending-near-miss")).toContainText("本局差一点");
+    await expect(page.getByTestId("ending-near-miss")).toContainText("还差");
+    await expect(page.getByTestId("golden-stamps")).toContainText("时令章");
+  });
+});
+
+test.describe("纪念卡", () => {
+  test("结算页能导出 1080×1350 的 PNG", async ({ page }) => {
+    await playToEnding(page, "s3");
+    await expect(page.getByTestId("keepsake-section")).toBeVisible();
+
+    const [download] = await Promise.all([
+      page.waitForEvent("download"),
+      page.getByTestId("keepsake-save").click(),
+    ]);
+    expect(download.suggestedFilename()).toContain(".png");
+    await expect(page.getByTestId("keepsake-saved")).toBeVisible();
+
+    const stream = await download.createReadStream();
+    const chunks: Buffer[] = [];
+    for await (const chunk of stream) chunks.push(chunk as Buffer);
+    const png = Buffer.concat(chunks);
+    // PNG 文件头与 IHDR 里的宽高
+    expect(png.subarray(0, 8).toString("hex")).toBe("89504e470d0a1a0a");
+    expect(png.readUInt32BE(16)).toBe(1080);
+    expect(png.readUInt32BE(20)).toBe(1350);
+    expect(png.length).toBeGreaterThan(20_000);
   });
 });
 

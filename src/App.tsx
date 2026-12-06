@@ -39,6 +39,7 @@ function GameShell() {
       <StartScreen
         hasSave={hasSave}
         storageReady={game.storageReady}
+        journal={game.journal}
         onStart={startNew}
         onContinue={() => setScreen("game")}
         onRestart={restart}
@@ -47,7 +48,17 @@ function GameShell() {
   }
 
   if (game.state.phase === "settled") {
-    return <EndingScreen state={game.state} onRestart={restart} runSeed={game.runSeed} />;
+    return (
+      <EndingScreen
+        state={game.state}
+        onRestart={restart}
+        onRestartSameSeed={game.restartSameSeed}
+        runSeed={game.runSeed}
+        level={game.level}
+        journal={game.journal}
+        record={game.record}
+      />
+    );
   }
 
   return <GameScreen state={game.state} dispatch={game.dispatch} seed={game.seed} />;

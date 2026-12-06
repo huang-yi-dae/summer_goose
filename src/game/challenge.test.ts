@@ -19,6 +19,18 @@ describe("挑战链接", () => {
       "http://127.0.0.1:4173/?seed=s3",
     );
   });
+
+  it("带上等级，让朋友拿到同样的本领池", () => {
+    expect(buildChallengeUrl("https://summergoose.vercel.app", "/", "abc123", 3)).toBe(
+      "https://summergoose.vercel.app/?seed=abc123&lv=3",
+    );
+  });
+
+  it("等级非法时不写进链接", () => {
+    expect(buildChallengeUrl("https://x.app", "/", "a", 0)).toBe("https://x.app/?seed=a");
+    expect(buildChallengeUrl("https://x.app", "/", "a", 2.5)).toBe("https://x.app/?seed=a");
+    expect(buildChallengeUrl("https://x.app", "/", "a", Number.NaN)).toBe("https://x.app/?seed=a");
+  });
 });
 
 describe("新局种子", () => {

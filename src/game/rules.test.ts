@@ -34,6 +34,12 @@ function pickFirst(state: GameState): GameState {
   return reduce(state, { kind: "PICK_CARD", cardId: state.candidates[0].id }, ctx());
 }
 
+/** 点亮新展签后必须先选一项小本领；测试里统一选第一项。 */
+function settlePerk(state: GameState): GameState {
+  if (!state.perkChoice) return state;
+  return reduce(state, { kind: "CHOOSE_PERK", perkId: state.perkChoice[0] }, ctx());
+}
+
 describe("回合推进", () => {
   it("初始状态是第 1 天上午，尚未选牌", () => {
     const state = freshState();
@@ -178,7 +184,7 @@ describe("合成", () => {
 
   it("重复获得同一配方生成不同实例", () => {
     let state = withHand(freshState(), ["research", "research", "tinker"]);
-    state = reduce(state, { kind: "CRAFT", recipeId: "tool" }, ctx());
+    state = settlePerk(reduce(state, { kind: "CRAFT", recipeId: "tool" }, ctx()));
     state = withHand(state, ["research", "research", "tinker"]);
     state = reduce(state, { kind: "CRAFT", recipeId: "tool" }, ctx());
     expect(state.souvenirs).toHaveLength(2);
@@ -215,7 +221,7 @@ describe("合成", () => {
       "record",
     ]);
     for (const recipeId of ["tool", "training", "essay", "demo"] as RecipeId[]) {
-      state = reduce(state, { kind: "CRAFT", recipeId }, ctx());
+      state = settlePerk(reduce(state, { kind: "CRAFT", recipeId }, ctx()));
     }
     expect(state.souvenirs).toHaveLength(4);
     expect(state.hand).toHaveLength(2);
@@ -234,11 +240,11 @@ describe("展签与愿望", () => {
 
   it("三个类别都能点亮", () => {
     let state = withHand(freshState(), ["research", "research", "tinker"]);
-    state = reduce(state, { kind: "CRAFT", recipeId: "tool" }, ctx());
+    state = settlePerk(reduce(state, { kind: "CRAFT", recipeId: "tool" }, ctx()));
     state = withHand(state, ["flap", "flap", "record"]);
-    state = reduce(state, { kind: "CRAFT", recipeId: "training" }, ctx());
+    state = settlePerk(reduce(state, { kind: "CRAFT", recipeId: "training" }, ctx()));
     state = withHand(state, ["stroll", "record", "share"]);
-    state = reduce(state, { kind: "CRAFT", recipeId: "essay" }, ctx());
+    state = settlePerk(reduce(state, { kind: "CRAFT", recipeId: "essay" }, ctx()));
     expect(stampsOf(state)).toEqual(["create", "body", "echo"]);
   });
 
@@ -352,6 +358,28 @@ describe("最后整理、开张与重开", () => {
     expect(state.ending).toBeNull();
     expect(state.speech).toEqual({ kind: "opening" });
     expect(state.candidates).toHaveLength(3);
+  });
+
+  it("同一副牌重开保留种子与 runId，第 1 轮候选完全一致", () => {
+    let state = createInitialState({ random: hashRandom, seed: "s3" }, "init");
+    const firstCandidates = state.candidates;
+    const firstRunId = state.runId;
+    state = pickFirst(state);
+
+    state = reduce(state, { kind: "RESTART_SAME_SEED" }, ctx());
+    expect(state.runSeed).toBe("s3");
+    expect(state.runId).toBe(firstRunId);
+    expect(state.candidates).toEqual(firstCandidates);
+    expect(state.turn).toBe(0);
+    expect(state.hand).toEqual([]);
+    expect(state.souvenirs).toEqual([]);
+    expect(state.phase).toBe("picking");
+    expect(state.speech).toEqual({ kind: "opening" });
+  });
+
+  it("没有种子的旧局同一副牌重开保持原状", () => {
+    const state = pickFirst(freshState());
+    expect(reduce(state, { kind: "RESTART_SAME_SEED" }, ctx())).toBe(state);
   });
 });
 

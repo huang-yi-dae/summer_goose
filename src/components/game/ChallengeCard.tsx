@@ -7,6 +7,8 @@ interface ChallengeCardProps {
   /** 本局种子；空串（旧存档续玩的局）时整卡不显示 */
   runSeed: string;
   madeCount: number;
+  /** 本局适用的成长等级；写进链接，朋友的小本领池才和这一局一样 */
+  level: number;
 }
 
 async function copyText(text: string): Promise<boolean> {
@@ -34,7 +36,7 @@ async function copyText(text: string): Promise<boolean> {
 }
 
 /** 结算页的「同一副牌挑战」卡：把本局种子变成可以发给朋友的链接。 */
-export function ChallengeCard({ runSeed, madeCount }: ChallengeCardProps) {
+export function ChallengeCard({ runSeed, madeCount, level }: ChallengeCardProps) {
   const [copied, setCopied] = useState(false);
   const timer = useRef<number | null>(null);
 
@@ -46,7 +48,7 @@ export function ChallengeCard({ runSeed, madeCount }: ChallengeCardProps) {
 
   if (!runSeed) return null;
 
-  const url = buildChallengeUrl(window.location.origin, window.location.pathname, runSeed);
+  const url = buildChallengeUrl(window.location.origin, window.location.pathname, runSeed, level);
 
   const onCopy = async () => {
     const ok = await copyText(url);

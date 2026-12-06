@@ -81,9 +81,11 @@ describe("planSfx 音效触发", () => {
       "flap", "flap", "record", // training: body
     ]);
     const afterTool = apply(base, { kind: "CRAFT", recipeId: "tool" });
-    const litNew = apply(afterTool, { kind: "CRAFT", recipeId: "training" });
+    const chosen = apply(afterTool, { kind: "CHOOSE_PERK", perkId: afterTool.perkChoice![0] });
+    expect(planSfx(afterTool, chosen)).toEqual(["perk"]);
+    const litNew = apply(chosen, { kind: "CRAFT", recipeId: "training" });
     expect(litNew.speech?.kind).toBe("newStamp");
-    expect(planSfx(afterTool, litNew)).toEqual(["craft", "stamp"]);
+    expect(planSfx(chosen, litNew)).toEqual(["craft", "stamp"]);
 
     const recraftHand = withHand(fresh(), ["research", "research", "tinker"]);
     const recrafted = apply(
@@ -95,7 +97,7 @@ describe("planSfx 音效触发", () => {
   });
 
   function toFinalTidy(state: GameState): GameState {
-    return { ...state, phase: "finalTidy", turn: 14, candidates: [] };
+    return { ...state, phase: "finalTidy", turn: 14, candidates: [], perkChoice: null };
   }
 
   it("三种展签集齐结算响 jingle + honk", () => {
@@ -104,12 +106,12 @@ describe("planSfx 音效触发", () => {
       "flap", "flap", "record",
       "stroll", "record", "share",
     ]);
-    state = apply(
-      state,
-      { kind: "CRAFT", recipeId: "tool" },
-      { kind: "CRAFT", recipeId: "training" },
-      { kind: "CRAFT", recipeId: "essay" },
-    );
+    for (const recipeId of ["tool", "training", "essay"] as const) {
+      state = apply(state, { kind: "CRAFT", recipeId });
+      if (state.perkChoice) {
+        state = apply(state, { kind: "CHOOSE_PERK", perkId: state.perkChoice[0] });
+      }
+    }
     state = toFinalTidy(state);
     const settled = apply(state, { kind: "FINISH" });
     expect(settled.ending?.kind).toBe("all");
@@ -119,6 +121,7 @@ describe("planSfx 音效触发", () => {
   it("部分集齐响 jingleLow，零展品响 honkLow", () => {
     let state = withHand(fresh(), ["research", "research", "tinker"]);
     state = apply(state, { kind: "CRAFT", recipeId: "tool" });
+    state = apply(state, { kind: "CHOOSE_PERK", perkId: state.perkChoice![0] });
     state = toFinalTidy(state);
     const partial = apply(state, { kind: "FINISH" });
     expect(partial.ending?.kind).toBe("partial");
@@ -149,7 +152,7 @@ describe("planSfx 音效触发", () => {
     const ids = planSfx(withHand(fresh(), ["research", "research", "tinker"]), state);
     expect(ids.length).toBeGreaterThan(0);
     for (const id of ids) {
-      expect(["pick", "craft", "stamp", "bagFull", "discard", "lastTidy", "honk", "honkLow", "jingle", "jingleLow"]).toContain(id);
+      expect(["pick", "craft", "stamp", "perk", "bagFull", "discard", "lastTidy", "honk", "honkLow", "jingle", "jingleLow"]).toContain(id);
     }
   });
 });

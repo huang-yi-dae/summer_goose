@@ -31,6 +31,12 @@ function craft(state: GameState, recipeId: RecipeId): GameState {
   return reduce(state, { kind: "CRAFT", recipeId }, ctx());
 }
 
+/** 点亮新展签后必须先选一项小本领；测试里统一选第一项。 */
+function settlePerk(state: GameState): GameState {
+  if (!state.perkChoice) return state;
+  return reduce(state, { kind: "CHOOSE_PERK", perkId: state.perkChoice[0] }, ctx());
+}
+
 function pickFirst(state: GameState): GameState {
   return reduce(state, { kind: "PICK_CARD", cardId: state.candidates[0].id }, ctx());
 }
@@ -50,19 +56,25 @@ describe("台词选择", () => {
   });
 
   it("点亮新展签时用展签句", () => {
-    let state = craft(withHand(fresh(), ["research", "research", "tinker"]), "tool");
+    let state = settlePerk(craft(withHand(fresh(), ["research", "research", "tinker"]), "tool"));
     state = craft(withHand(state, ["flap", "flap", "record"]), "training");
     expect(speechLine(state)).toBe("《绕树远征纪念章》摆上来了，展签名盖上了。");
   });
 
   it("同一展签再次合成用配方句", () => {
-    let state = craft(withHand(fresh(), ["research", "research", "tinker"]), "tool");
+    let state = settlePerk(craft(withHand(fresh(), ["research", "research", "tinker"]), "tool"));
     state = craft(withHand(state, ["research", "tinker", "share"]), "demo");
     expect(speechLine(state)).toBe("规则还是可以以后再讲。");
   });
 
-  it("普通选牌清掉上一句台词", () => {
+  it("学会小本领时说学会的那句", () => {
     const state = craft(withHand(fresh(), ["research", "research", "tinker"]), "tool");
+    const learned = reduce(state, { kind: "CHOOSE_PERK", perkId: "bag" }, ctx());
+    expect(speechLine(learned)).toBe("学会了「大口袋」。");
+  });
+
+  it("普通选牌清掉上一句台词", () => {
+    const state = settlePerk(craft(withHand(fresh(), ["research", "research", "tinker"]), "tool"));
     const after = pickFirst(state);
     expect(after.speech).toBeNull();
     expect(speechLine(after)).toBeNull();
@@ -78,7 +90,7 @@ describe("台词选择", () => {
     expect(state.bagFullAnnounced).toBe(true);
 
     // 合成腾出位置后再次装满，不再提示
-    state = craft(state, "tool");
+    state = settlePerk(craft(state, "tool"));
     expect(state.hand).toHaveLength(3);
     for (let i = 0; i < 3; i += 1) {
       state = pickFirst(state);

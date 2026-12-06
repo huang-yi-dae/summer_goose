@@ -1,6 +1,7 @@
-import { ACTIVITY_LABELS, RECIPES, RECIPE_ORDER } from "@/game/recipes";
+import { ACTIVITY_LABELS, RECIPES, RECIPE_ORDER, WISH_LABELS } from "@/game/recipes";
 import { canCraft } from "@/game/rules";
 import { forkReminder } from "@/game/rules";
+import { gapLabel, recipeGap } from "@/game/gaps";
 import type { GameState, RecipeId } from "@/game/types";
 import { Button } from "@/components/ui/button";
 import { ExhibitImage } from "./ExhibitImage";
@@ -35,7 +36,15 @@ export function RecipeList({ state, onCraft, craftingEnabled }: RecipeListProps)
               className="h-12 w-12 shrink-0"
             />
             <div className="flex min-w-0 flex-1 flex-col gap-1">
-              <span className="text-sm font-semibold text-ink">{recipe.name}</span>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="text-sm font-semibold text-ink">{recipe.name}</span>
+                <span
+                  data-testid={`wish-${recipeId}`}
+                  className="rounded-card border border-bag/50 px-1.5 py-0.5 text-[11px] leading-none text-ink/70"
+                >
+                  {WISH_LABELS[recipe.wish]}
+                </span>
+              </div>
               <span className="text-xs text-ink/75">{recipe.template}</span>
               <span className="flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-outline">
                 {Object.entries(recipe.cost).map(([type, need]) => {
@@ -46,6 +55,12 @@ export function RecipeList({ state, onCraft, craftingEnabled }: RecipeListProps)
                     </span>
                   );
                 })}
+              </span>
+              <span
+                data-testid={`gap-${recipeId}`}
+                className={ok ? "text-xs font-medium text-ink/75" : "text-xs text-outline"}
+              >
+                {ok ? "材料齐了，可以做成" : gapLabel(recipeGap(state.hand, recipeId))}
               </span>
             </div>
             <Button

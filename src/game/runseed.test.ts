@@ -119,14 +119,19 @@ describe("存档迁移", () => {
     };
   }
 
-  it("v1 存档自动迁移到 v2：补空种子，其余字段原样保留", () => {
+  it("v1 存档自动迁移到当前版本：补空种子与默认本领池，其余字段原样保留", () => {
     const state = createInitialState(seeded("share-1"));
     const v1: Record<string, unknown> = { ...state };
     delete v1.runSeed;
+    delete v1.perks;
+    delete v1.perkPool;
+    delete v1.perkChoice;
     v1.schemaVersion = 1;
     const loaded = loadSave(makeStorage({ "summer.save.v1": JSON.stringify(v1) }));
-    expect(loaded?.schemaVersion).toBe(2);
+    expect(loaded?.schemaVersion).toBe(SAVE_SCHEMA_VERSION);
     expect(loaded?.runSeed).toBe("");
+    expect(loaded?.perks).toEqual([]);
+    expect(loaded?.perkPool).toEqual(["peek", "bag", "spare"]);
     expect(loaded?.runId).toBe(state.runId);
     expect(loaded?.candidates).toEqual(state.candidates);
   });
