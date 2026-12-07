@@ -100,7 +100,7 @@ https://summergoose.vercel.app/
 
 ## 七、发布前检查单
 
-- [ ] **已实际使用「抖音开发者工具」或「抖音小游戏经营分析工具」其中一款，并把调试/预览/上传/数据分析过程写进帖子**（官方硬要求，当前缺口）
+- [ ] **已实际使用「抖音开发者工具」或「抖音小游戏经营分析工具」其中一款，并把调试/预览/上传/数据分析过程写进帖子**（开发者工具已装、已登录、已打开并编译 `minigame/`；预览/上传仍缺 AppID）
 - [ ] 手机实际打开 https://summergoose.vercel.app/ 玩一局，确认小本领、手账、纪念卡都能用
 - [ ] 帖子带齐：体验链接 + 至少 2 张玩法截图 + 1 段录屏 + TRAE 开发截图
 - [ ] 标题以【TRAE × 抖音小游戏创作小赛】开头，带「抖音小游戏小赛」话题
@@ -108,7 +108,23 @@ https://summergoose.vercel.app/
 - [ ] 注明来源与本次新增内容（见正文最后一段）
 - [ ] 2026-12-20 前发布
 
-## 八、如果还想参加「抖音 vibecoding 小游戏大赏」
+## 八、抖音小游戏版本（2026-12-07 进展）
+
+已经做了可上传的抖音小游戏工程，放在 `minigame/`：
+
+- 玩法逻辑直接复用网页版的 `src/game`（纯 reducer、配方、小本领、手账），界面换成 Canvas 绘制，因为小游戏运行环境没有 DOM。
+- 工程结构：`minigame/project.config.json`、`minigame/game.json`、`minigame/game.js`（由 `bun run build:minigame` 生成）、`minigame/assets/`（六张图压缩到 0.16 MB）。
+- 已在抖音开发者工具里打开并编译，模拟器跑通完整一局：开始页 → 选牌 → 布袋满替换 → 配方合成 → 点亮展签选小本领 → 最后一轮开张 → 结算 → 再来一局；手账等级与累计展品在重开后保留。
+- 验证证据：`assets/delivery/minigame-1-start.png`、`minigame-2-play.png`、`minigame-3-recipes.png`、`minigame-4-ending.png`；控制台状态日志前缀 `[SG]` 记录了 START / PICK_CARD / REPLACE_CARD / CRAFT / CHOOSE_PERK / FINISH 每一步的回合、手牌、展品、展签与本领。
+
+**当前阻塞：还没有小游戏 AppID。** `douyinide get-user-appids` 返回空数组；`create-preview-qrcode` 报「请使用正确的 AppId」。两条路：
+
+1. 去抖音开放平台注册入驻并创建一个小游戏，拿到正式 AppID（可预览、可上传测试版、可上架）。
+2. 在开发者工具「新建项目」里点「测试号」生成测试 AppID（只支持预览调试，不支持上传）。
+
+拿到 AppID 后，把 `minigame/project.config.json` 的 `appid` 填上，重新编译即可生成预览二维码；再执行 `douyinide upload` 上传测试版本。
+
+## 九、如果还想参加「抖音 vibecoding 小游戏大赏」
 
 - 参与平台是抖音，需要一款**能实际试玩的抖音小游戏**；已上架、未上架都能参加。
 - 现状：本作品是 React + Vite 网页游戏，不是抖音小游戏工程。要参加这一项，需要另做一份抖音小游戏版本（可用 Taro 迁移现有 React 代码），并用抖音开发者工具上传测试版或上架；这一步依赖有小游戏权限的账号授权。

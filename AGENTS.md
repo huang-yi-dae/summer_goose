@@ -7,6 +7,7 @@
 ## 当前授权与范围
 
 - 当前阶段（2026-12-06）：M1 闭环 + 营销功能批次 + 成长与传播批次已完成并通过本地验证（Vitest 195、`tsc -b`、ESLint、`vite build`、Playwright 49 条通过 1 跳过；存档 schema v3 带 v1→v2→v3 迁移）。五张展品图与主角卡（assets/delivery/aman-protagonist-card.png）均已接入。
+- 2026-12-07 新增抖音小游戏工程 `minigame/`：复用 `src/game` 纯逻辑，Canvas 界面；构建用 `bun run build:minigame`，已在抖音开发者工具 4.5.7 中编译并在模拟器跑通完整一局。**尚未配置 AppID，界面里的预览/上传需要先在开放平台创建小游戏或使用测试号。**
 - 2026-12-06 新增：局内成长「小本领」、跨局成长「暑假手账」（localStorage 键 `summer.journal.v1`，独立于对局存档）、结算页纪念卡 PNG 本地导出。实现与验证记录见 docs/implementation-plan.md 与 docs/marketing-features.md。
 - 正在参加 [TRAE × 抖音小游戏创作小赛](https://forum.trae.cn/t/topic/605402)，投稿截止 2026-12-20。发帖文案、截图与录屏清单见 docs/submission-2026-12-06.md；其中「TRAE 实践过程」必须由作者本人补写，AI 不代写。
 - 2026-10-25 14:59 已在 1024 赛事站正式提交游戏赛道作品：序号 464、版本 V1、状态「待审核」。提交材料与话术见 docs/submission-2026-10-25.md。小红书发布稿存于创作平台草稿箱，待人工点发布。
