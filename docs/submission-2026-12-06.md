@@ -117,12 +117,7 @@ https://summergoose.vercel.app/
 - 已在抖音开发者工具里打开并编译，模拟器跑通完整一局：开始页 → 选牌 → 布袋满替换 → 配方合成 → 点亮展签选小本领 → 最后一轮开张 → 结算 → 再来一局；手账等级与累计展品在重开后保留。
 - 验证证据：`assets/delivery/minigame-1-start.png`、`minigame-2-play.png`、`minigame-3-recipes.png`、`minigame-4-ending.png`；控制台状态日志前缀 `[SG]` 记录了 START / PICK_CARD / REPLACE_CARD / CRAFT / CHOOSE_PERK / FINISH 每一步的回合、手牌、展品、展签与本领。
 
-**当前阻塞：还没有小游戏 AppID。** `douyinide get-user-appids` 返回空数组；`create-preview-qrcode` 报「请使用正确的 AppId」。两条路：
-
-1. 去抖音开放平台注册入驻并创建一个小游戏，拿到正式 AppID（可预览、可上传测试版、可上架）。
-2. 在开发者工具「新建项目」里点「测试号」生成测试 AppID（只支持预览调试，不支持上传）。
-
-拿到 AppID 后，把 `minigame/project.config.json` 的 `appid` 填上，重新编译即可生成预览二维码；再执行 `douyinide upload` 上传测试版本。
+**AppID 已配置（2026-12-08）：** `ttf5d7836a6ba7859602`（名称「大鹅的奇怪暑假」，类型小游戏，属于当前登录账号）。已重新编译并生成预览二维码：`assets/delivery/minigame-preview-qrcode.png`，预览链接 <https://t.zijieimg.com/i4LwJtUe/>。下一步可以上传测试版本（需要给出版本号与更新说明）。
 
 ## 九、如果还想参加「抖音 vibecoding 小游戏大赏」
 
