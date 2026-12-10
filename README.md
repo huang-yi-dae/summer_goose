@@ -12,21 +12,20 @@
 
 ## 当前状态
 
-2026-10-25：在 M1 闭环上新增一批「看得见、可传播」的功能（详见 [营销功能说明](docs/marketing-features.md)）：Web Audio 合成音效与阿满的签名「嘎」、结算页「同一副牌挑战」一键复制链接（每局自动种子，好友打开拿到一模一样的 14 轮候选）、展品图鉴 X/5 与下局预告、PWA 装进口袋离线可玩、开始页主角卡、移动端刘海屏适配与全局错误兜底。存档 schema 升到 v2 并带 v1→v2 迁移链。同日 14:59 已将作品正式提交 1024 游戏赛道（序号 464、V1、待审核），提交材料与话术见 [提交材料](docs/submission-2026-10-25.md)；小红书发布稿存创作平台草稿箱待人工发布。
+2026-12-10：网页版与抖音小游戏版都可玩，TRAE 社区参赛帖已发布。
 
-2026-10-24：M1 可玩闭环已在本地通过 Vitest 79、`tsc -b`、ESLint、`vite build`、Playwright 22。五张展品图都在 `assets/concepts/`，由 `src/game/artwork.ts` 接入，游戏里没有占位块。
+- 网页版：https://summergoose.vercel.app/
+- 抖音小游戏：AppID `ttf5d7836a6ba7859602`，测试版 `0.1.0` 已上传（https://t.zijieimg.com/i4NgUfR6/）；工程在 `minigame/`，构建用 `bun run build:minigame`。正式上架还需在后台补类目与资质（软著），不影响参赛。
+- 仓库：https://github.com/huang-yi-dae/summer_goose
+- 参赛帖：https://forum.trae.cn/t/topic/611266 （TRAE × 抖音小游戏创作小赛，截稿 2026-12-20）
+- 成长与传播功能：小本领（局内成长）、暑假手账（跨局成长，localStorage 键 `summer.journal.v1`）、结算纪念卡 PNG、时令金章、同一副牌挑战链接、PWA 离线。详见 [营销功能说明](docs/marketing-features.md)。
+- 验证：Vitest 195、`tsc -b`、ESLint 0 错误、`vite build`、Playwright 49 通过 1 跳过；存档 schema v3 带 v1→v2→v3 迁移链。
+- 平衡：`bun scripts/simulate.ts 300`，目标型打法三展签全亮 98%、随机打法 14%，无必胜套路。
 
-- 仓库：https://github.com/melondy101/summer_goose
-- 可玩地址：https://summergoose.vercel.app/
+规则层在 `src/game/`（纯 reducer + 可注入键值随机源），界面在 `src/components/game/`；存档损坏时会显示「存档读不出来了」提示页与「开启新局」，不静默丢弃进度。
 
-这是 Vercel 项目 `summer_goose` 上的静态模板站，没有运行时 AI。2026-10-24 核验了首页 HTTP 200，页面含「大鹅的奇怪暑假」，`/concepts/exhibit-training.png` 返回 PNG。还没有在这个地址上完整玩一局。
-
-阿满使用 [C 版简化线稿](assets/concepts/aman-c-simple-v1.png)，原样进入游戏，不重画。主角卡成品已导出到 [assets/delivery/aman-protagonist-card.png](assets/delivery/aman-protagonist-card.png)（2026-10-25，三栏：一句话／生成的角色／真实游戏画面），同目录另有作品封面 cover.jpg 与讲解录屏 demo.mp4；提交字段与话术见 [提交材料](docs/submission-2026-10-25.md)。
-
-- 规则层在 `src/game/`（纯 reducer + 可注入键值随机源），界面在 `src/components/game/`；存档损坏时会显示「存档读不出来了」提示页与「开启新局」，不静默丢弃进度。
 - 开发测试种子：URL 加 `?seed=<值>` 可使整局候选可复现，界面标注「测试模式」；只用于试玩与自动化，不作为随机平衡已通过的证据。
-- 本地验证：Vitest 79、`tsc -b`、ESLint、`vite build`、Playwright 22 条（1440×900 与 390×844）全部通过，控制台无错误。逐项结果见 [开发顺序与完成标准](docs/implementation-plan.md)。
-- 尚未做：运行时 AI（M2）、手账 PNG 导出、主角卡成品、发布链接上的完整一局、赛事提交资料。
+- 尚未做：运行时 AI（M2）；抖音小游戏正式上架（类目、软著、提审）；活动二「抖音 vibecoding 小游戏大赏」的 60 秒试玩视频。
 - 待真人实测：一局时长是否约 3 分钟、不靠口头讲解是否一看就会玩、玩完是否想再来一局。设计第 7 节明确这三项不能用规则测试通过替代。
 
 2026-10-24 已授权创建上面的仓库和 Vercel 站点。新建站点、后端资源和更换托管平台仍需单独授权。当前按普通浏览器网页游戏设计，钱包、链上资产、代币不在本次范围内。

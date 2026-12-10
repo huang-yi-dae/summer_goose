@@ -256,3 +256,10 @@ M1 已实现并通过本地验证（Vitest 79、tsc、ESLint、vite build、Play
 - 平衡：时令章不影响候选、合成与展签判定；主三展签的达成率不变，现有模拟输出保持一致。
 - 存档：schema v2 不变；时令章由 `craftedAtTurn` 推导，不新增字段。
 - 来源：同上。
+
+### 2026-12-10 仓库迁移与参赛帖发布
+
+- 仓库从 melondy101/summer_goose 迁到 https://github.com/huang-yi-dae/summer_goose ，origin 已切换并推送；旧仓库保留不动。
+- `.claude/`、`.agents/`、`skills-lock.json` 加入 .gitignore，不再跟踪。
+- TRAE 社区参赛帖发布：https://forum.trae.cn/t/topic/611266 （案例与作品，标签「抖音小游戏小赛」，3 张截图 + 36 秒录屏链接 + 第一人称实践过程）。
+- 事实澄清：软著与抖音小游戏上架都不是参赛门槛；只影响正式上线。活动二「vibecoding 小游戏大赏」需另发 60 秒抖音试玩视频，尚未做。

@@ -43,7 +43,7 @@
 
 抖音小游戏测试版（抖音扫码/打开）：https://t.zijieimg.com/i4NgUfR6/
 
-仓库：https://github.com/melondy101/summer_goose
+仓库：https://github.com/huang-yi-dae/summer_goose
 
 **TRAE 实践过程**
 

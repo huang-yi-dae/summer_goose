@@ -331,7 +331,7 @@ Qoder 交付分为两份：Vite 生成包含 index.html 的 dist 静态目录，
 
 游戏存档仍不建数据库。Qoder 的 Functions 与 Secrets 支持不代表已经验证持久限流、幂等缓存或费用封顶；M2 要明确其实现与验证证据，如需另加持久服务须单独确认，未满足时只公开模板玩法。
 
-2026-10-24 已授权并发布静态前端：仓库 https://github.com/melondy101/summer_goose ，Vercel 项目 `summer_goose`，地址 https://summergoose.vercel.app/ 。该站没有 Edge Function。Qoder 站点描述文件仍不手写，也不覆盖其他项目绑定。新建站点、更换平台和新增后端资源仍须单独授权。
+2026-10-24 已授权并发布静态前端：Vercel 项目 `summer_goose`，地址 https://summergoose.vercel.app/ 。该站没有 Edge Function。代码仓库 2026-12-10 迁到 https://github.com/huang-yi-dae/summer_goose 。Qoder 站点描述文件仍不手写，也不覆盖其他项目绑定。新建站点、更换平台和新增后端资源仍须单独授权。
 
 ## 7. MVP 验收
 

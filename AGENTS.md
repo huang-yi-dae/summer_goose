@@ -9,9 +9,10 @@
 - 当前阶段（2026-12-06）：M1 闭环 + 营销功能批次 + 成长与传播批次已完成并通过本地验证（Vitest 195、`tsc -b`、ESLint、`vite build`、Playwright 49 条通过 1 跳过；存档 schema v3 带 v1→v2→v3 迁移）。五张展品图与主角卡（assets/delivery/aman-protagonist-card.png）均已接入。
 - 2026-12-07 新增抖音小游戏工程 `minigame/`：复用 `src/game` 纯逻辑，Canvas 界面；构建用 `bun run build:minigame`。**2026-12-08 已配置 AppID `ttf5d7836a6ba7859602`；2026-12-10 已接入侧边栏复访（`tt.navigateToScene`）并上传测试版 0.1.0（<https://t.zijieimg.com/i4NgUfR6/>）。正式上架仍需在后台补类目、资质与提审。**
 - 2026-12-06 新增：局内成长「小本领」、跨局成长「暑假手账」（localStorage 键 `summer.journal.v1`，独立于对局存档）、结算页纪念卡 PNG 本地导出。实现与验证记录见 docs/implementation-plan.md 与 docs/marketing-features.md。
-- 正在参加 [TRAE × 抖音小游戏创作小赛](https://forum.trae.cn/t/topic/605402)，投稿截止 2026-12-20。发帖文案、截图与录屏清单见 docs/submission-2026-12-06.md；其中「TRAE 实践过程」必须由作者本人补写，AI 不代写。
+- 已参加 [TRAE × 抖音小游戏创作小赛](https://forum.trae.cn/t/topic/605402)：2026-12-10 帖子已发布 <https://forum.trae.cn/t/topic/611266>（带「抖音小游戏小赛」标签），提交材料见 docs/submission-2026-12-06.md、可粘贴版见 docs/post-ready-2026-12-10.md。**软著与上架不是参赛门槛**，只影响抖音小游戏正式上线；活动二「vibecoding 小游戏大赏」需另发一条 60 秒抖音试玩视频，尚未做。
 - 2026-10-25 14:59 已在 1024 赛事站正式提交游戏赛道作品：序号 464、版本 V1、状态「待审核」。提交材料与话术见 docs/submission-2026-10-25.md。小红书发布稿存于创作平台草稿箱，待人工点发布。
-- 2026-10-24 已授权并完成：公开仓库 https://github.com/melondy101/summer_goose ，Vercel 项目 `summer_goose`，生产地址 https://summergoose.vercel.app/ 。这是静态模板站，没有 Edge Function。继续向这个项目部署静态前端不需要再授权。
+- 2026-10-24 已授权并完成：Vercel 项目 `summer_goose`，生产地址 https://summergoose.vercel.app/ 。这是静态模板站，没有 Edge Function。继续向这个项目部署静态前端不需要再授权。
+- 2026-12-10 仓库迁到 <https://github.com/huang-yi-dae/summer_goose>（origin 已切换并推送；旧的 melondy101 仓库保留不动）。`.claude/`、`.agents/`、`skills-lock.json` 已加入 .gitignore。
 - 仍需单独授权：新建站点、更换托管平台、创建后端资源、配置运行时密钥。不要覆盖账号里的其他 Vercel 项目，不要手写 Qoder 站点描述文件。
 - M2 运行时 AI 依赖合法模型提供方与服务端密钥；未确认前只交付模板玩法，不得宣称真实 AI 已接入。
 - 实现依据：docs/mvp-design.md；执行顺序：docs/implementation-plan.md。五件展品图只按仓库根目录 prompt.md 生成。
