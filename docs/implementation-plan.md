@@ -68,36 +68,6 @@ Vitest 覆盖规则、存档和可独立执行的函数处理逻辑，Playwright
 - [x] 用户已授权进入应用开发（2026-10-24），M1 已实现。凭证可用后按提示词生成五张展品图。
 普通 Web 是当前范围，不引入钱包、链上资产或代币。已有仓库和设计准备在作品介绍中如实说明来源，不当作比赛现场新增成果。角色方向已经确认。展品须按第 5.1 节生成并通过对照后才进入游戏。
 
-## M1：完整可玩的网页与 AI 美术
-
-**前置：** M0 设定确认完成，且用户授权开始实现。
-
-**顺序与验收：**
-
-- [x] 核验并锁定实际版本：Bun 1.3.11、Vite 8.3.5、React 19.3.1、TypeScript 5.9.3（不用 TS 7 原生编译器）、Tailwind CSS 4.3.3 + @tailwindcss/vite、Vitest 5.0.5、Playwright 1.64.1、ESLint 10.13.0。锁文件 bun.lock，未混用安装器；未采用 Qoder 官方模板（本地无可用的官方起步模板，改用标准 Vite react-ts 结构，部署到 Qoder 时再按站点要求适配）。
-- [x] 接入 Tailwind v4 与 shadcn/ui 基础组件（button、dialog，components.json + src/lib/utils.ts），配置 Vitest 与 Playwright。实际命令：`bun run test`、`bun run lint`、`bun run build`、`bunx playwright test`。
-- [x] Vitest 先写 28 条规则失败测试后实现纯 reducer（src/game/rules.ts）：精确推进 14 次、候选 3 种不同类型、满手替换与取消、合成不刷新候选、重复卡精确消耗、无卡合成不改变状态、展签去重、末回合完成替换后仍可合成、零展品可结算、结算不新增展品、重开完整重置。
-- [x] 按设计第 2.5 节先写 25 条失败测试再实现（src/game/speech.ts）：第一件展品用口头禅、新展签句、同一展签再次合成配方句、普通选牌清空、满手句每局一次；材料提醒只记录第一对跨展签冲突且同展签不提醒；结算选择句与「下个暑假可以试试」互斥。
-- [x] 实现六种活动展示、五个配方与模板文案；展示基础名、已有/所需数量、布袋容量、剩余选择次数和三种展签。
-- [x] React 实现开始、选牌、替换、最后整理、开张和重开；常驻操作提示、台词、材料提醒与规则说明中的固定例子均在游戏内可见，不依赖外部说明。
-- [x] 先写 20 条存档失败测试再实现 localStorage（src/game/save.ts）：覆盖候选、待替换卡、最后整理、结算、存储不可用，以及版本/字段/ID 唯一性/手牌超限/turn 越界/阶段不一致等损坏用例；非法的 speech 与 notedFork 被丢弃且本局可继续。
-- [x] 阿满直接使用 assets/concepts/aman-c-simple-v1.png（Vite publicDir 指向仓库 assets/，原样发布不复制）。五张展品图都由 src/game/artwork.ts 接入，游戏里没有占位块。
-- [x] 实现全部展签、未集齐、零展品三种结算；短笺用事实一致的模板（src/game/letter.ts），未制作配方提示由固定规则生成，两者互斥。
-- [x] （首轮）依次通过 Vitest 73 条、`tsc -b` 无错误、ESLint 0 错误、`vite build`、Playwright 16 条（1440×900 与 390×844 各 8 条：完整一局与重开、零展品开张、刷新恢复候选、满手替换与取消、合成不刷新候选、种子化集齐三类、无横向溢出、触控 ≥44px）。控制台与页面错误为空。
-
-**实际验证记录（2026-10-24）：** Vitest 3 文件 73 通过；`tsc -b --noEmit` 无输出；`eslint .` 0 错误 1 警告（shadcn button.tsx 同时导出 buttonVariants 触发 fast-refresh 提示，属标准写法）；`vite build` 产出 dist/index.html + 20.17 kB CSS + 320.00 kB JS，concepts 下 AI 图片随 publicDir 发布；`playwright test` 16 通过。开发测试种子用 `?seed=seed-6`（由 scripts/simulate.ts 搜索得到），该局集齐三类展签并触发满手替换。
-
-**M1 收尾补充（2026-10-24）：** 对照设计第 7 节逐条核对后发现并补齐 4 项缺口，复验全绿：Vitest 79 通过、`tsc -b` 无错误、ESLint 0 错误 1 警告、`vite build` 通过、Playwright 22 通过。
-
-1. 损坏存档此前被静默丢弃，违反设计第 3 节「提示开启新局，不能静默卡死」。新增 `hasCorruptSave` 与 `CorruptSaveScreen`，无法解析时显示提示页与「开启新局」。
-2. 材料提醒此前只在配方行内显示，未按设计第 2.5 节在配方入口旁复述同一句。已在入口旁补 `fork-note-entry`。
-3. e2e 缺三条验收路径，已补：未集齐三类展签的结算分支（`?seed=s3`）、刷新恢复满手替换状态、损坏存档入口。
-4. 设计第 5.2 节要求「降低动态效果不影响操作」，`src/index.css` 已补 `prefers-reduced-motion` 媒体查询。
-
-同时修掉一个影响种子复现的缺陷：点「开始暑假」原先走 `restart()` 触发 `RESTART`，用 `restart:<旧runId>` 作种子键重掷随机源，导致 `?seed=` 下的候选组与 `createInitialState(seed)` 不一致。改为新增 `beginFresh()`，开始新局只切屏、不重掷随机源；`再过一个暑假` 仍走完整重置。
-**完成标准：** 不需要运行时模型密钥，能够走完开始、14 次选择、满手替换、合成、最后整理、三种结算和重开；AI 角色与道具实际进入游戏。此阶段不能宣称真实 AI 文案或公开发布完成。
-
-**M1 状态（2026-10-24）：** 完成标准已达成，4 项验收缺口已补齐并复验通过，五张展品图已接入。仍待人来测量的是：一局时长是否约 3 分钟、不靠口头讲解是否一看就会玩、试玩后是否出现留牌取舍或「下一局想做某件展品」的念头。这三项设计第 7 节明确要求实测，不能用规则测试通过替代。
 ## M2：AI 纪念物与阿满的短笺
 
 **前置：** M1 通过；合法模型 API 提供方、服务端密钥和调用预算可用。Maker 网页额度不能代替 API 验证。
@@ -123,10 +93,10 @@ Vitest 覆盖规则、存档和可独立执行的函数处理逻辑，Playwright
 
 ### 先保证赛事硬交付
 
-- [x] 2026-10-24 用户授权后发布静态前端。公开仓库 https://github.com/melondy101/summer_goose 。Vercel 新建项目 `summer_goose`，生产地址 https://summergoose.vercel.app/ 。证据：首页 HTTP 200 且含「大鹅的奇怪暑假」，`/concepts/exhibit-training.png` 的 Content-Type 为 image/png。未手写 Qoder 站点描述文件，未创建 functions，未改账号内其他 Vercel 项目。
+- [x] 静态前端已发布到 Vercel 项目 `summer_goose`（https://summergoose.vercel.app/），代码仓库 2026-12-10 迁到 https://github.com/huang-yi-dae/summer_goose 。未手写 Qoder 站点描述文件，未创建 functions，未改账号内其他 Vercel 项目。
 - [ ] 公共 AI 未启用。启用前须另获后端授权，再在已发布站点实际调用 souvenir 与 ending。静态站不能证明函数已工作。未实现前不新增第二套函数入口。
 - [ ] 从外部浏览器打开发布链接并完整玩一局、再重开。2026-10-24 只核验了首页和展品图可加载，没有在发布链接上走完一局。
-- [x] 2026-10-25 按设计第 5.4 节产出主角卡：第一栏起始描述，第二栏简化线稿，第三栏 1440×900 真实游戏画面，导出为 assets/delivery/aman-protagonist-card.png（1920×1080，生成脚本 scripts/make_delivery.mjs，node 运行）。同批产出作品封面 cover.jpg（1200×630）与讲解录屏 demo.mp4（1280×720、62 秒、H.264+AAC、TTS 中文解说与同步字幕，scripts/make_narration.ps1 + scripts/make_demo_video.mjs）。提交字段汇总见 docs/submission-2026-10-25.md。
+- [x] 2026-10-25 按设计第 5.4 节产出主角卡：第一栏起始描述，第二栏简化线稿，第三栏 1440×900 真实游戏画面，导出为 assets/delivery/aman-protagonist-card.png（1920×1080，生成脚本 scripts/make_delivery.mjs，node 运行）。同批产出作品封面 cover.jpg（1200×630）与讲解录屏 demo.mp4（1280×720、62 秒、H.264+AAC、TTS 中文解说与同步字幕，scripts/make_narration.ps1 + scripts/make_demo_video.mjs）。
 - [x] 2026-10-25 14:59 已在赛事站正式提交：作品序号 464、版本 V1、状态「待审核」，队伍「卡片游戏哇」，参赛人黄毅（队长）。提交内容：名称、一句话介绍、作品说明（含来源注明）、赛道=游戏（OpenDev 锁定）、工具=其他（ZCode+ImageGen）、4:3 封面、在线链接 https://summergoose.vercel.app/ 、讲解录屏（62 秒配音版）、评委体验说明。16:05 截止前如需修改可在提交页改后重新提交，新版本生效前原版本继续有效。小红书发布稿（配音视频+文案）已存创作平台草稿箱，最后一步人工点击发布。
 - [x] 阿满线稿和五件展品图已在游戏中使用，对应 src/game/artwork.ts。
 - [x] 模板文案来源标识已做：结算页结尾信卡片固定显示「这封信由固定模板写成，没有调用模型。」；运行时 AI 接入后需按红线改为真实来源标识。
@@ -160,7 +130,7 @@ Vitest 覆盖规则、存档和可独立执行的函数处理逻辑，Playwright
 
 每个里程碑记录版本、操作、预期、实测、证据与阻塞。分别报告规则测试、构建、真实可玩、AI 美术、真实运行时 AI、PNG、公开链接、主角卡与提交状态，不记录任何服务密钥。
 
-M1 已实现并通过本地验证（Vitest 79、tsc、ESLint、vite build、Playwright 22）。五张展品图已接入。2026-10-24 静态站已发布到 https://summergoose.vercel.app/ 。尚未创建运行时模型请求、截取游戏画面或制作主角卡成品。发布链接上的完整一局尚未实测。未勾选项是后续工作。
+M1 与后续成长批次均已完成并通过本地验证，当前全量数字见文首。静态站已发布到 https://summergoose.vercel.app/ ，抖音小游戏测试版 0.1.0 已上传。
 
 ### 2026-10-25 营销功能批次（本地验证记录）
 
