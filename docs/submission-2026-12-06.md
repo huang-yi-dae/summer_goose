@@ -117,7 +117,13 @@ https://summergoose.vercel.app/
 - 已在抖音开发者工具里打开并编译，模拟器跑通完整一局：开始页 → 选牌 → 布袋满替换 → 配方合成 → 点亮展签选小本领 → 最后一轮开张 → 结算 → 再来一局；手账等级与累计展品在重开后保留。
 - 验证证据：`assets/delivery/minigame-1-start.png`、`minigame-2-play.png`、`minigame-3-recipes.png`、`minigame-4-ending.png`；控制台状态日志前缀 `[SG]` 记录了 START / PICK_CARD / REPLACE_CARD / CRAFT / CHOOSE_PERK / FINISH 每一步的回合、手牌、展品、展签与本领。
 
-**AppID 已配置（2026-12-08）：** `ttf5d7836a6ba7859602`（名称「大鹅的奇怪暑假」，类型小游戏，属于当前登录账号）。已重新编译并生成预览二维码：`assets/delivery/minigame-preview-qrcode.png`，预览链接 <https://t.zijieimg.com/i4LwJtUe/>。下一步可以上传测试版本（需要给出版本号与更新说明）。
+**AppID 已配置（2026-12-08）：** `ttf5d7836a6ba7859602`（名称「大鹅的奇怪暑假」，类型小游戏，属于当前登录账号）。已重新编译并生成预览二维码：`assets/delivery/minigame-preview-qrcode.png`，预览链接 <https://t.zijieimg.com/i4LwJtUe/>。
+
+**测试版已上传（2026-12-10）：** 版本 `0.1.0`，更新说明「首个可玩版本：七天选牌做展品，点亮展签学会小本领」，测试链接 <https://t.zijieimg.com/i4NgUfR6/>。
+
+- 首次上传被预检拦下：小游戏必须接入「侧边栏复访」能力并使用 `tt.navigateToScene`。已在开始页加入「把游戏放进抖音首页侧边栏」按钮，启动时同步监听 `tt.onShow`、用 `tt.checkScene` 判断宿主是否支持；再次上传通过。
+- 剩余提示均为可选优化：内购（需版号）、添加到桌面、订阅消息、插屏/激励广告（需软著）。不影响测试版上传与试玩。
+- 上传成功只代表进入测试通道；正式上架还需要在后台补类目、资质与提审。
 
 ## 九、如果还想参加「抖音 vibecoding 小游戏大赏」
 

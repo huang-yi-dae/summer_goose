@@ -17,6 +17,17 @@ const safeBottom = sys.safeArea ? Math.max(0, sys.screenHeight - sys.safeArea.bo
 
 const app = createApp(ctx, sys.screenWidth, sys.screenHeight, safeTop, safeBottom);
 
+// 平台必接：启动时就监听 onShow，判断是否从首页侧边栏回到游戏
+tt.onShow((options: any) => app.onShow(options));
+
+if (typeof tt.checkScene === "function") {
+  tt.checkScene({
+    scene: "sidebar",
+    success: (res: any) => app.setSidebarSupported(Boolean(res && res.isExist)),
+    fail: () => app.setSidebarSupported(false),
+  });
+}
+
 function loop(): void {
   if (app.isDirty()) app.render();
   requestAnimationFrame(loop);

@@ -979,6 +979,8 @@
     let hits = [];
     let dirty = true;
     let lockedUntil = 0;
+    let sidebarSupported = false;
+    let fromSidebar = false;
     function markDirty() {
       dirty = true;
     }
@@ -1090,6 +1092,27 @@
       rules.forEach((rule, index) => {
         text(ctx, `${index + 1}. ${rule}`, PAD + 8, y + index * 17, { size: 10.5, color: C.inkSoft });
       });
+      if (sidebarSupported && !fromSidebar) {
+        const side = { x: PAD, y: H - safeBottom - 116, w: W - PAD * 2, h: 40 };
+        button(ctx, side, "把游戏放进抖音首页侧边栏", { size: 13 });
+        addHit(side, () => {
+          if (typeof tt.navigateToScene !== "function") {
+            showToast("这台设备暂时不支持，可直接从侧边栏打开");
+            return;
+          }
+          tt.navigateToScene({
+            scene: "sidebar",
+            fail: () => showToast("没跳过去，也可以从首页侧边栏手动打开")
+          });
+        });
+      }
+      if (fromSidebar) {
+        text(ctx, "欢迎从侧边栏回来，今天的风刚好。", W / 2, H - safeBottom - 96, {
+          size: 11,
+          color: C.inkSoft,
+          align: "center"
+        });
+      }
       const btn = { x: PAD, y: H - safeBottom - 62, w: W - PAD * 2, h: 46 };
       button(ctx, btn, "开始暑假", { primary: true, size: 16 });
       addHit(btn, () => {
@@ -1471,7 +1494,24 @@
         journalRuns: journal.runs
       };
     }
-    return { render, touch, isDirty: () => dirty, getState };
+    return {
+      render,
+      touch,
+      isDirty: () => dirty,
+      getState,
+      setSidebarSupported: (supported) => {
+        sidebarSupported = supported;
+        markDirty();
+      },
+      onShow: (options) => {
+        const fromScene = options?.scene === "021036" || options?.location === "sidebar_card" || options?.launch_from === "homepage" && options?.location === "sidebar_card";
+        if (fromScene && !fromSidebar) {
+          fromSidebar = true;
+          showToast("欢迎从侧边栏回来");
+        }
+        markDirty();
+      }
+    };
   }
 
   // minigame/src/main.ts
@@ -1485,6 +1525,14 @@
   var safeTop = sys.safeArea ? sys.safeArea.top : 24;
   var safeBottom = sys.safeArea ? Math.max(0, sys.screenHeight - sys.safeArea.bottom) : 0;
   var app = createApp(ctx, sys.screenWidth, sys.screenHeight, safeTop, safeBottom);
+  tt.onShow((options) => app.onShow(options));
+  if (typeof tt.checkScene === "function") {
+    tt.checkScene({
+      scene: "sidebar",
+      success: (res) => app.setSidebarSupported(Boolean(res && res.isExist)),
+      fail: () => app.setSidebarSupported(false)
+    });
+  }
   function loop() {
     if (app.isDirty())
       app.render();

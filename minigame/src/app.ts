@@ -91,6 +91,10 @@ export interface App {
   touch: (x: number, y: number) => void;
   isDirty: () => boolean;
   getState: () => AppStateSnapshot;
+  /** 宿主是否支持跳转抖音首页侧边栏 */
+  setSidebarSupported: (supported: boolean) => void;
+  /** 小游戏被切回前台时调用，参数是 tt.onShow 的返回值 */
+  onShow: (options: { scene?: string; launch_from?: string; location?: string } | null) => void;
 }
 
 function newSeed(): string {
@@ -141,6 +145,10 @@ export function createApp(ctx: Ctx, W: number, H: number, safeTop: number, safeB
   let dirty = true;
   /** 刚点完的短时间内不再响应，避免一次点击被重复派发。 */
   let lockedUntil = 0;
+  /** 当前宿主是否支持跳转首页侧边栏 */
+  let sidebarSupported = false;
+  /** 是不是刚从侧边栏进来 */
+  let fromSidebar = false;
 
   function markDirty(): void {
     dirty = true;
@@ -293,6 +301,29 @@ export function createApp(ctx: Ctx, W: number, H: number, safeTop: number, safeB
     rules.forEach((rule, index) => {
       text(ctx, `${index + 1}. ${rule}`, PAD + 8, y + index * 17, { size: 10.5, color: C.inkSoft });
     });
+
+    // 抖音首页侧边栏：平台必接的复访入口，只在支持的宿主里显示
+    if (sidebarSupported && !fromSidebar) {
+      const side: Rect = { x: PAD, y: H - safeBottom - 116, w: W - PAD * 2, h: 40 };
+      button(ctx, side, "把游戏放进抖音首页侧边栏", { size: 13 });
+      addHit(side, () => {
+        if (typeof tt.navigateToScene !== "function") {
+          showToast("这台设备暂时不支持，可直接从侧边栏打开");
+          return;
+        }
+        tt.navigateToScene({
+          scene: "sidebar",
+          fail: () => showToast("没跳过去，也可以从首页侧边栏手动打开"),
+        });
+      });
+    }
+    if (fromSidebar) {
+      text(ctx, "欢迎从侧边栏回来，今天的风刚好。", W / 2, H - safeBottom - 96, {
+        size: 11,
+        color: C.inkSoft,
+        align: "center",
+      });
+    }
 
     const btn: Rect = { x: PAD, y: H - safeBottom - 62, w: W - PAD * 2, h: 46 };
     button(ctx, btn, "开始暑假", { primary: true, size: 16 });
@@ -727,5 +758,25 @@ export function createApp(ctx: Ctx, W: number, H: number, safeTop: number, safeB
     };
   }
 
-  return { render, touch, isDirty: () => dirty, getState };
+  return {
+    render,
+    touch,
+    isDirty: () => dirty,
+    getState,
+    setSidebarSupported: (supported: boolean) => {
+      sidebarSupported = supported;
+      markDirty();
+    },
+    onShow: (options) => {
+      const fromScene =
+        options?.scene === "021036" ||
+        options?.location === "sidebar_card" ||
+        (options?.launch_from === "homepage" && options?.location === "sidebar_card");
+      if (fromScene && !fromSidebar) {
+        fromSidebar = true;
+        showToast("欢迎从侧边栏回来");
+      }
+      markDirty();
+    },
+  };
 }
